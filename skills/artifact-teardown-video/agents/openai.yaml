@@ -1,0 +1,4 @@
+interface:
+  display_name: "artifact-teardown-video（实体三维拆解视频）"
+  short_description: "历史文物与工业实体多视角混合3D建模、一镜到底对角微缩拆解、机理实演与竖屏无损总装工作流"
+  default_prompt: "使用 $artifact-teardown-video 从结构考据、混合 3D 建模到一镜到底拆解与无损配乐总装，制作一期实体三维结构拆解科普短视频。"
