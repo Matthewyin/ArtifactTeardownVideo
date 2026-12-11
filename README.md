@@ -14,6 +14,8 @@ npx -y skills add Matthewyin/ArtifactTeardownVideo -g --all
 
 > 使用 $artifact-teardown-video 从结构考据、混合 3D 建模到一镜到底拆解与无损配乐总装，制作一期实体三维结构拆解科普短视频。
 
+每部新片开工先问「本片用人声旁白、AI声旁白，还是沿用无旁白？」选择无旁白时直接制作纯视觉成片。 确定配音类别后，技能从工作区音色库对应类别中随机选取一份单声道参考，全片沿用。有声成片输出 48 kHz AAC 立体声。
+
 ## 运行依赖
 
 - 支持 Agent Skills 的客户端
