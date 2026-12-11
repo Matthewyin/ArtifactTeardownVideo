@@ -5,10 +5,17 @@ from __future__ import annotations
 
 import argparse
 import re
+import secrets
 import sys
 from pathlib import Path
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+STAGE_PALETTES = (
+    ("城砖青灰", "#254F60", "#F2F7F8", "#CFE1E8", "#142D38"),
+    ("墨灰", "#333330", "#F5F3EB", "#DAD8CF", "#1B1B19"),
+    ("深茶褐", "#654020", "#FFF1DC", "#EAD6BD", "#352213"),
+)
 
 PROJECT_DIRS = (
     "assets/refs/clean",
@@ -71,18 +78,27 @@ def main() -> int:
 
     plan_path = proj / "research" / "结构考据与分镜计划.md"
     created_plan = False
-    if not plan_path.exists():
-        plan_path.write_text(
-            f"# 《{args.slug}》结构考据与分镜计划\n\n"
-            f"- **项目目录**：`projects/{args.slug}/`\n"
-            f"- **对象类型**：{type_label}\n"
-            f"- **一手考据核验项**：{fact_hint}\n"
-            f"- **默认舞台架构**：完整亮相 → 原地爆炸拆开 → 逐件放大特写（对角稳立完整组合微缩参照）→ 微缩回正并物理套接复原 → 动态机理实演 → 复原定格\n"
-            f"- **状态跟踪**：`generated` → `technical_pass` → `visual_pass`（跨 Provider 盲审）→ `approved`（用户拍板）→ `delivered`\n"
-            f"\n## 一、结构防错与争议红线清单\n\n"
-            f"- （待 Step 1 考据后补全具体组件尺寸、铭文/丝印位置与争议排除项）\n",
-            encoding="utf-8",
-        )
+    try:
+        plan_file = plan_path.open("x", encoding="utf-8")
+    except FileExistsError:
+        pass
+    else:
+        with plan_file:
+            name, background, subtitle, annotation, outline = secrets.choice(STAGE_PALETTES)
+            plan_file.write(
+                f"# 《{args.slug}》结构考据与分镜计划\n\n"
+                f"- **项目目录**：`projects/{args.slug}/`\n"
+                f"- **对象类型**：{type_label}\n"
+                f"- **舞台背景色**：{name} `{background}`\n"
+                f"- **主字幕字色**：`{subtitle}`\n"
+                f"- **背景标注字色**：`{annotation}`\n"
+                f"- **文字描边色**：`{outline}`\n"
+                f"- **一手考据核验项**：{fact_hint}\n"
+                f"- **默认舞台架构**：完整亮相 → 原地爆炸拆开 → 逐件放大特写（对角稳立完整组合微缩参照）→ 微缩回正并物理套接复原 → 动态机理实演 → 复原定格\n"
+                f"- **状态跟踪**：`generated` → `technical_pass` → `visual_pass`（跨 Provider 盲审）→ `approved`（用户拍板）→ `delivered`\n"
+                f"\n## 一、结构防错与争议红线清单\n\n"
+                f"- （待 Step 1 考据后补全具体组件尺寸、铭文/丝印位置与争议排除项）\n",
+            )
         created_plan = True
 
     print(f"[PASS] 项目目录已就绪：{proj}")
