@@ -4,12 +4,26 @@ import subprocess
 import sys
 import shutil
 import numpy as np
-from PIL import Image, ImageOps, ImageDraw, ImageFilter, ImageEnhance
+from PIL import Image, ImageFont, ImageOps, ImageDraw, ImageFilter, ImageEnhance
 from .common import SCRIPTS, config, local, need, approval, read, save, digest, fixture, record, font
 from .assets import registered
 
 STYLES=dict(zip("ABCDEFGH","暗场典藏 爆炸全景 新旧对照 内部剖视 微观纹饰 工业蓝图 X光路径 极简产品摄影".split()))
 ROUTES=dict(zip("ABCDEFGH","whole explode compare section motif drawing xray product".split()))
+
+def title_font():
+    fonts = Path.home() / "Library/Fonts"
+    candidates = [fonts / "优设标题黑.ttf", fonts / "YouSheBiaoTiHei.ttf"]
+    path = next((p for p in candidates if p.is_file()), None)
+    need(path is not None, "缺少封面主标字体优设标题黑，请检查 " + " 或 ".join(map(str,candidates)))
+    try:
+        face = ImageFont.truetype(str(path.resolve()),32)
+    except OSError as exc:
+        raise ValueError(f"无法读取封面主标字体 {path}，需要优设标题黑（YouSheBiaoTiHei）") from exc
+    family = face.getname()[0]
+    need(family=="YouSheBiaoTiHei",f"封面主标需要优设标题黑（YouSheBiaoTiHei），{path} 的字体 family 为 {family}")
+    return face
+
 
 def check_views(style,entries):
     views=[item["view_evidence"] for item in entries]
@@ -26,7 +40,7 @@ def check_views(style,entries):
     elif style in ("A","H"):need(v["lighting"]==("low-key" if style=="A" else "high-key"),"灯光方案不匹配")
     return views
 
-def layout(style,images,title,face,views):
+def layout(style,images,title,face,views,title_face):
     dark=style!="H"
     bg={"A":"#13100d","B":"#202523","C":"#231f1c","D":"#19272a","E":"#14271e","F":"#113150","G":"#021525","H":"#f1f3ef"}[style]
     ink="#f6ecd6" if dark else "#203239"
@@ -80,7 +94,7 @@ def layout(style,images,title,face,views):
     need(len(lines)<=2 and size>=84,"请拆为两行以保证缩略可读")
     for j,line in enumerate(lines):
         pos=(600,205+(j-(len(lines)-1)/2)*(size+16))
-        f=font(face,size)
+        f=title_face.font_variant(size=size)
         box=draw.textbbox(pos,line,font=f,anchor="mm")
         need(box[0]>=36 and box[2]<=1164 and box[1]>=24 and box[3]<=396,"封面切字")
         draw.text(pos,line,font=f,fill=ink,anchor="mm")
@@ -112,6 +126,7 @@ def main(args):
     views=check_views(style,[registered(p) for p in sources])
     spec=dict(data=data,views=views,images=[record(p) for p in sources])
     if not demo:approval("cover-"+style,spec,("user",))
+    title_face=title_font()
     root=local("cover-image/test" if demo else "cover-image")
     v=1
     while (root/f"{style}-v{v}").exists():v+=1
@@ -123,7 +138,7 @@ def main(args):
         shutil.copyfile(p,raw)
         need(digest(raw)==spec["images"][i]["sha256"],"底图已替换")
         images.append(Image.open(raw))
-    cover,thumb=layout(style,images,titles["cover_title"],cfg["brand"].get("font","NotoSansSC-Bold"),views)
+    cover,thumb=layout(style,images,titles["cover_title"],cfg["brand"].get("font","NotoSansSC-Bold"),views,title_face)
     cover.save(folder/"cover.png")
     thumb.save(folder/"thumb.png")
     (folder/"发布稿.md").write_text("\n\n".join([*titles.values(),data["body_text"],"依据　"+data["source"],"推定说明　"+data["inference"]]))

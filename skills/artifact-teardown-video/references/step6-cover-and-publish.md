@@ -17,6 +17,8 @@
 
 本片 `publish.json` 提供 `cover_title、channels_title、xhs_title、style、view、images、body_text、source、inference`。`images` 为已登记图片路径数组，除 C 外限一张。正文从器物细节或机构疑问开始，用动作说明结论。文物给出馆藏编号、图版或报告依据，推定复原注明争议。工业品标明具体型号、规格版本和适用范围。无推定时明确说明。禁止杜撰技术性能、铭文和权属。
 
+A–H 封面主标统一使用本机 `~/Library/Fonts/优设标题黑.ttf` 或 `~/Library/Fonts/YouSheBiaoTiHei.ttf`。渲染器校验内部 family `YouSheBiaoTiHei`，缺失、无法读取或指向其他字体时停止出图。 图注和新旧对照标签沿用 `brand.font`。
+
 运行 `python3 "$T" cover`。核对 `cover-image/风格-vN` 的原图字节副本、1200×1600 封面、300×400 缩略图、发布稿与送审摘要。逐字看手机缩略图，复查真实部件数、开口方向、纹饰和品牌。原图中的文字可能在缩小后不可读，优先使用无签原图。脚本核对登记摘要、主题证据、画幅、文本框和标题反差，视图真伪由人工对照原件。确认通过后按用户选配清单交付，不自动发布。
 
 每张登记图的 view_evidence 含 view、image_sha256、source_frame、basis、caption（C 由模板标示，其余 1–18 字）。A 与 H 的 lighting 分别为 low-key、high-key。B 的 parts 至少三件。C 两张 object 和 camera 相同，age 依次 old、new。D 登记 object 与 cut 切面。E 指明 face、motif 和像素 box，按实际编号范围取局部。F 的 drawing 为 geometry，dimensions 列出实测尺寸。G 指明 carrier 和逐点投影 path，必须对照实际路径和出入口。title 仅核三层标题，cover 加风格字母的范围绑定完整发布稿、依据、推定、视图记录与图像字节。换稿、换图、变更依据均需重审。

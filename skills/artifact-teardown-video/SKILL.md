@@ -96,7 +96,7 @@ description: 将历史文物、古代机械或现代工业实体物件，从多�
 - 两种交付方式均传 `--chunks-dir`，无声版加 `--silent-master`。跑通 [scripts/qc_video_master.py](./scripts/qc_video_master.py) 全项音视频机检并抽查全部跨段紧邻帧（零黑帧零跳闪），仅在已授权范围内清理本次临时帧与预检图，保留审核证据、定稿分段 MP4 和 3D 脚本。
 
 ### Step 6（可选）：三层标题、`3:4` 封面与发布文案包（读 `step6-cover-and-publish.md`）
-- 仅当用户要求产出发布素材时进入：先拍板三层互补标题并跑 [scripts/check_subtitles_and_copy.py](./scripts/check_subtitles_and_copy.py) 验字数与禁词 → 确认 `A–H` 封面风格出 `3:4` 封面（保留 `*-raw.png`）→ 交付完整发布包。
+- 仅当用户要求产出发布素材时进入：先拍板三层互补标题并跑 [scripts/check_subtitles_and_copy.py](./scripts/check_subtitles_and_copy.py) 验字数与禁词 → 确认 `A–H` 封面风格出 `3:4` 封面（主标统一使用本机优设标题黑 `YouSheBiaoTiHei`，保留 `*-raw.png`）→ 交付完整发布包。
 
 ---
 
