@@ -1,13 +1,13 @@
 ---
 name: artifact-teardown-video
-description: 将历史文物、古代机械或现代工业实体物件，从多角度实拍与考据出发，通过混合 3D 建模、一镜到底连续空间拆解舞台（放大特写 + 对角完整微缩参照）、动态物理机理实演、分段双进程渲染与无损总装，产成 1080×1920 竖屏可选旁白与字幕的结构拆解科普短视频（含 Pixabay 无 Content ID 配乐与可选 3:4 封面文案）。当用户要制作文物拆解、古器物原理、工业产品内部结构、爆炸图、剖视/X光导流拆装视频时使用；不适用于景点地图漫步、纯实拍开箱或软件界面录屏。
+description: 为历史文物、古代机械、古建筑构造和现代工业产品策划并制作竖屏三维科普视频。适用于结构拆解、工作原理、微观纹饰、实物对比、建筑空间游览与使用情境复原。先考据和评估建模深度，再选路线、建模、动态预演、分段渲染及按需制作封面文案。不适用于景点地图漫步、纯实拍开箱或软件界面录屏。
 ---
 
 # 实体三维拆解科普视频全链路（Artifact Teardown Video）
 
-将一件历史文物（青铜器、古代机械、榫卯仪轨等）或现代工业实体产品（手表、耳机、相机、精密机构等），从多视角实拍与一手考据出发，制作为可直接发布到视频号、小红书的 `9:16` 竖屏3D 拆解与原理演示短视频，并按需配套三层标题、`3:4` 封面与发布文案包。
+先让观众看清一个问题，再用实物证据和三维运动给出答案。可拍单件、成组对象或古建筑，交付 `9:16` 竖屏视频，按需制作三层标题、`3:4` 封面与发布文案。
 
-> **核心不变量**：**结构考据先于建模，物理动效节奏先于帧网格，全要素关键帧预检（含材质对比、完整微缩构图、机构极限态与字体）先于分段批渲，跨 Provider 独立视觉盲审与用户一次拍板后再开工，全部通过后 `-c:v copy` 无损流拷贝总装。**
+> **新片顺序**　考据后先确定观看路线和制作深度，再建模。动作节奏先于帧网格。实物对照、全要素样张、代表性动态选段和连续全片预演一起送审，跨 Provider 独立视觉盲审通过并由用户确认后才批渲，合格分段用 `-c:v copy` 总装。
 
 ## 2.1 执行入口
 
@@ -25,10 +25,10 @@ description: 将历史文物、古代机械或现代工业实体物件，从多�
 
 ## 全局默认约定（用户当前明确指令可随时覆盖）
 
-- **对象轻分流（Phase 0 锁定）**：`--type artifact`（历史文物/古器物，默认出土旧貌 PBR、查发掘报告与铭文及学界争议红线）或 `--type product`（现代工业产品，默认工业 PBR、查官方规格书与丝印/材料边界）；其余 90% 建模、舞台、渲染与交付管线完全共享。
+- **对象与现状**　`--type artifact` 用于历史文物、古器物与古建筑，`--type product` 用于工业产品。先识别具体藏品、建筑年代和现状或产品型号，区分出土、修复、当今实景与历史复原。观看方式由 Step 1.5 选择。
 - **项目目录与版本保护**：`projects/<project-slug>/`；成片按 `v1 / v2 / v3 ...` 递增命名（**绝不覆盖历史版本**）；封面二次合成必须保留原始底图 `*-raw.png`。
 - **舞台与文字配色**：每部新片立项时，从城砖青灰 `#254F60`、墨灰 `#333330`、深茶褐 `#654020` 中等概率抽取一款。`research/结构考据与分镜计划.md` 一并记录舞台背景色、主字幕字色、背景标注字色和文字描边色。样张、分段批渲和断点续跑读取同一组色值。章节眉标、结构短签、尺寸数字及图例使用背景标注字色；器物自身的铭文、丝印按实物呈现。
-- **配音选择**：每部新片开工先问「本片用人声旁白、AI声旁白，还是沿用无旁白？」选择无旁白时直接制作纯视觉成片。本次请求已明确类别时直接采用。收到「人声」或「AI声」后，在工作区根目录运行 `python3 <skill-dir>/scripts/pick_voice.py "<已确认类别>"`。脚本从 `tts-voice-library/<类别>/` 的直属合格样本中等概率抽取一条。将返回的相对路径记入 `research/结构考据与分镜计划.md`，同一部片的分段、续作和返修沿用该记录。
+- **配音选择**：每部新片开工先问「本片用人声旁白、AI声旁白，还是沿用无旁白？」选择无旁白时沿用纯视觉叙事流程，照常选向和预演。本次请求已明确类别时直接采用。收到「人声」或「AI声」后，在工作区根目录运行 `python3 <skill-dir>/scripts/pick_voice.py "<已确认类别>"`。脚本从 `tts-voice-library/<类别>/` 的直属合格样本中等概率抽取一条。将返回的相对路径记入 `research/结构考据与分镜计划.md`，同一部片的分段、续作和返修沿用该记录。
 - **音频声道**：TTS 克隆参考使用 **24 kHz、16 位 PCM、单声道 WAV**，配同名 UTF-8 逐字稿。有声成片统一输出 **48 kHz AAC 立体声（2 声道）**，旁白居中，配乐及环境声保留原有的左右声场。
 - **成片硬规格**：`1080×1920`（`9:16`），严格 CFR **`30 fps`（`30/1`）**，`h264 yuv420p tv/bt709/bt709/bt709`，`AAC 48000 Hz stereo`，整轨两遍线性 `loudnorm` 至 `EBU R128 -14.0 ± 0.5 LUFS`、`True Peak ≤ -1.0 dBTP`、`LRA 3.5–7.0 LU`（完全无声成片输出 `-an`，终检传 `--silent-master`，无旁白但有配乐仍为有声）。
 - **状态分级纪律**：任何渲染或合成任务必须区分 **`generated` → `technical_pass` → `visual_pass` → `approved` → `delivered`**，严禁把进程退出码 `0` 或文件存在等同于视觉通过。
@@ -59,8 +59,9 @@ description: 将历史文物、古代机械或现代工业实体物件，从多�
 | **Phase 0 立项建目录** | 本文件 Phase 0 | [scripts/init_teardown_project.py](./scripts/init_teardown_project.py) |
 | **子 Agent / 跨 Provider 盲审派发与审核表** | [references/orchestration-and-audit.md](./references/orchestration-and-audit.md) | `shasum -a 256` + [scripts/qc_video_master.py](./scripts/qc_video_master.py) |
 | **Step 1 结构考据、多视角实拍与防错红线** | [references/step1-subject-and-facts.md](./references/step1-subject-and-facts.md) | — |
+| **Step 1.5 创作策划与范围选择** | [选题、三案与三档评估](references/step1-5-creative.md) | `shasum -a 256` 核对所选版本 |
 | **Step 2 混合 3D 建模、洁净分件与材质光效** | [references/step2-hybrid-3d-modeling.md](./references/step2-hybrid-3d-modeling.md) | [scripts/tripo_multiview.py](./scripts/tripo_multiview.py) |
-| **Step 3 一镜到底对角微缩舞台与关键帧预检** | [references/step3-continuous-stage-and-qc.md](./references/step3-continuous-stage-and-qc.md) | — |
+| **Step 3 观看路径、关键帧与动态预演** | [references/step3-continuous-stage-and-qc.md](./references/step3-continuous-stage-and-qc.md) | — |
 | *└─ 按需：配置了 `REMOTE_COMPUTE_SSH` 远端节点* | [references/opt-remote-compute.md](./references/opt-remote-compute.md) | — |
 | **Step 4–5 分段批渲、Pixabay BGM 与无损总装** | [references/step4-5-render-bgm-and-master.md](./references/step4-5-render-bgm-and-master.md) | [scripts/qc_video_master.py](./scripts/qc_video_master.py) |
 | **Step 6（可选）三层标题、`3:4` 封面与发布文案** | [references/step6-cover-and-publish.md](./references/step6-cover-and-publish.md) | [scripts/check_subtitles_and_copy.py](./scripts/check_subtitles_and_copy.py) |
@@ -70,20 +71,26 @@ description: 将历史文物、古代机械或现代工业实体物件，从多�
 ## 标准状态机与阶段门禁（Phase 0 + Step 1–6）
 
 ### Phase 0：立项、分流与目录初始化
-1. 与用户确认目标对象、对象类型（`artifact` 文物 / `product` 工业品）、外观材质偏好（如文物默认推荐“全片真实出土旧貌”）、是否配乐/极简短签与项目短名 `<project-slug>`。
+1. 从用户要求和已有资料提取目标、对象类型、实物状态、声音、短签和项目短名。明确的决定直接沿用。初始化文件中的默认舞台只作候选。
 2. 运行 `python3 scripts/init_teardown_project.py --slug <project-slug> --type <artifact|product>` 初始化 `projects/<project-slug>/` 标准目录与 `research/结构考据与分镜计划.md`。
 
 ### Step 1：多视角采集、一手考据与争议红线（读 `step1-subject-and-facts.md`）
 - 收集 `3–4` 张无遮挡多角度参考实拍（正/侧/背/细节）存入 `assets/refs/`；
 - 依据一手权威来源（文物查发掘报告/馆藏档案；工业品查官方规格书/专利图）锁定真实物理尺寸、可拆组件清单、铭文/丝印准确位置与**《结构防错与争议红线清单》**（学界/业界存疑机制一律不画或明示推测）。
 
-### Step 2：混合 3D 建模与真实质感资产（读 `step2-hybrid-3d-modeling.md`）
-- **双轨建模选择**：纯规则几何器物直接 Blender 参数化建模；含复杂雕塑或有机曲面者，先在本机前景抠图去展柜反光，调用 [scripts/tripo_multiview.py](./scripts/tripo_multiview.py)（或同类多视图 3D 服务，付费用量前须先核实余额并获授权）生成带真实 UV 的雕塑底模；
-- 导入 Blender 执行焊接去重 + `bisect_plane` 质心分区 + `SOLIDIFY` 薄壁掏空（严禁对高面数重建网格直接硬做 `EXACT` 布尔），再参数化精建活动机构、滑槽、啮合榫头与铭文/丝印带，冻结可复现的引擎、构件与 `render/assembly-<摘要>.blend`，定制项目另存建模脚本。
+### Step 1.5 建模前选向（读[创作策划](references/step1-5-creative.md)）
 
-### Step 3：一镜到底连续空间舞台、关键帧预检与盲审拍板（读 `step3-continuous-stage-and-qc.md` + `orchestration-and-audit.md`）
-- 使用 `timeline.json` 与内置舞台，必要时加入已核准的 `custom.py`：构建**完整亮相 → 原地爆炸拆开 → 逐件刚体枢轴无偏心放大特写（右侧件放大时左下稳立完整组合微缩参照，左侧件放大时右下稳立完整组合微缩参照，`OBJECT` 材质槽隔离剖视/X 光）→ 微缩回正并物理套接复原 → 物理机理动态实演（调光/流体/电路/传动）**；提前连续化跨段相机、焦距与灯光方程消除接缝跳闪。
-- **一次拍板硬门禁**：单进程渲染 `8–12` 张覆盖全要素的关键帧样张（含新/旧材质对比、完整态、爆炸态、全组件放大+完整微缩态、机构极限态、剖视/粒子态、`32px` 短签与 `41px` 主字幕的深底配色与排版）→ 经用户人工确认跨 Provider 异构模型做独立视觉盲审（`research/审核记录-视觉资产阶段.md` `PASS`）→ 用户一次看图拍板后，方可启动全量渲染。
+- 结合原件、特色素材与往期，筛选 10 个知识点，证据不足按实数。给三条有不同看点的路线、前三秒声画与收尾，比较精华版、完整版、深度版的覆盖、成本和工期。推荐一个组合。
+- 一次确认路线与深度，允许混搭。已指定或明确授权代选的部分不重复问。未定时先交策划，暂停建模。续作按原决定处理，技术样件与单项咨询不走新片审批。
+
+### Step 2：混合 3D 建模与真实质感资产（读 `step2-hybrid-3d-modeling.md`）
+- 按选定范围和证据等级建模，关键部位逐一制作实物与渲染同角度对照。单体、铸连件保持完整，剖示与展示分区单独标明。
+- **双轨建模选择**：纯规则几何器物直接 Blender 参数化建模；含复杂雕塑或有机曲面者，先在本机前景抠图去展柜反光，调用 [scripts/tripo_multiview.py](./scripts/tripo_multiview.py)（或同类多视图 3D 服务，付费用量前须先核实余额并获授权）生成带真实 UV 的雕塑底模；
+- 仅对有分件和壁厚依据的区域在 Blender 中按需执行焊接去重 + `bisect_plane` 质心分区 + `SOLIDIFY` 薄壁掏空（严禁对高面数重建网格直接硬做 `EXACT` 布尔），再参数化精建活动机构、滑槽、啮合榫头与铭文/丝印带，冻结可复现的引擎、构件与 `render/assembly-<摘要>.blend`，定制项目另存建模脚本。
+
+### Step 3 观看路径、预演与盲审（读[舞台预检](references/step3-continuous-stage-and-qc.md)及[审核规则](references/orchestration-and-audit.md)）
+- 按所选路线编排 `timeline.json`。可拆件采用真实拆装和对角完整参照，单体用环绕与同步细节，多对象保持身份对应，游览保持空间连续。需要定制时仅用本次获批的程序。
+- 单进程出 8–12 张关键帧，另附同角度对照、代表性动作和低成本连续全片预演。检查静音可懂性、特写停留与转场。用户批准派发后进行跨 Provider 独立视觉盲审，`research/审核记录-视觉资产阶段.md` 获得 `PASS` 后，将同版材料一次交用户确认，方可批渲。
 
 ### Step 4：远端双进程分段批渲与断点续跑（读 `step4-5-render-bgm-and-master.md` + `opt-remote-compute.md`）
 - 按叙事节拍锁定总帧数 `N` 与左闭右开整数帧区间 `Chunk 01..0N`（对透明/流体/体积渲染重负载段做前后耗时加权切分），远端严格 `≤ 2` 并发 Blender 进程；每段产出无音无水印 `render/chunks/chunk_0k_video.mp4`（段首 IDR）。
@@ -93,6 +100,7 @@ description: 将历史文物、古代机械或现代工业实体物件，从多�
 - 全部 `chunk_0k_video.mp4` 以 `ffmpeg -f concat -safe 0 -c:v copy` 无损拼接；无声成片跳过选曲、混音、响度检测，核验母版及可选水印版无音轨。
 - **BGM 实页核验**（仅选配音乐时）：在 `https://pixabay.com/music/` 使用浏览器逐页实查（剔除任何 `Content ID Registered` 与不匹配人声曲，触发人机验证须交用户手动处理严禁绕过），向用户呈报纯器乐候选清单；确认后按 SHA-256 去重存入共享库，登记总台账，本片 `bgm/` 建同名链接并写入 `bgm/AUDIO_CREDITS.md`；
 - 有声版在整条连续音轨上一次性执行**两遍线性 `loudnorm`** 校准至 `EBU R128 -14.0 ± 0.5 LUFS`、`TP ≤ -1.0 dBTP`、`LRA 3.5–7.0 LU`（`AAC 48000 Hz stereo`），与无损视频流合流递增输出 `*-成片-vN.mp4`。
+- 逐段对照策划和实际出镜表，核验首屏、关键动作、答案及收尾。未出现的内容不得计入交付或标题。
 - 两种交付方式均传 `--chunks-dir`，无声版加 `--silent-master`。跑通 [scripts/qc_video_master.py](./scripts/qc_video_master.py) 全项音视频机检并抽查全部跨段紧邻帧（零黑帧零跳闪），仅在已授权范围内清理本次临时帧与预检图，保留审核证据、定稿分段 MP4 和 3D 脚本。
 
 ### Step 6（可选）：三层标题、`3:4` 封面与发布文案包（读 `step6-cover-and-publish.md`）
@@ -103,5 +111,5 @@ description: 将历史文物、古代机械或现代工业实体物件，从多�
 ## 停止与授权红线
 
 - 付费云端 3D/图像生成前，必须先核实余额并明确说明预估成本、获得用户授权后调用；失败不静默切换付费供应商。
-- 跨 Provider 盲审派发前、关键帧样张开工全量渲染前、Pixabay 选曲定稿前必须停下等待用户明确确认。
+- 跨 Provider 盲审派发前、样张与动态预演送审通过后启动全量渲染前、Pixabay 选曲定稿前必须停下等待用户明确确认。
 - 遇到验证码或登录弹窗时交由用户在浏览器手动操作，绝不绕过；同一失败原因连续两轮无新进展时停止重复尝试并报告已验证事实与卡点。

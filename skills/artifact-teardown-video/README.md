@@ -35,9 +35,11 @@ python3 "$T" master
 
 ## 正式制作
 
+正式新片先做[考据](references/step1-subject-and-facts.md)和[创作策划](references/step1-5-creative.md)。只给器名也要主动提案。选定路线和档位后再建模，按实际决定填写舞台、声音和镜头模式。初始化示例及技术样件不代表用户选择。
+
 1. 先按[回查规则](references/orchestration-and-audit.md)由独立管理员分别在本机和节点置备系统信任配置、只读核验镜像与记录摘要。TEARDOWN_REGISTRY 和 REMOTE_TEARDOWN_REGISTRY 只能选择已登记镜像。计费另需[账户和台账](references/step2-hybrid-3d-modeling.md)的独立置备，安装本包不会创建授权或改变系统权限。按[组件与动作格式](references/engine.md)录入三份 JSON 和证据，完成计划、实拍隐私检查、许可核验。项目目录须与 `slug` 相同。执行 `plan` 与 `check`。改版须 `plan --revise`，旧清单写入 `render/history`。公共检查器可直接用 `python3 "$S/references/video-production/scripts/project.py" check .`。公共检查器对原始时间轴报变化，新引擎比较逐镜规格决定哪些三维缓存可用。
 2. 选旁白时先审稿，再本机 `voice`，重做一条用 `voice --redo seg_02`。核对逐句 ASR、试听和 SRT，用户确认后再 `plan --revise`。其他声音模式不调用语音服务。
-3. [远端分册](references/opt-remote-compute.md)说明节点与同步要求。首次推送清单后，返修只推具体输入，远端 `plan --revise` 冻结节点版本。若旧清单不同，不重复推送覆盖。`preview` 一次一个 Blender，项目占写锁。独审和用户确认后再 `render`，同一实现按顺序补缺帧，最多只用一个 Blender。定制项目在两个命令后都加 `--trust` 和已人工核对的程序摘要。
+3. [远端分册](references/opt-remote-compute.md)说明节点与同步要求。首次推送清单后，返修只推具体输入，远端 `plan --revise` 冻结节点版本。若旧清单不同，不重复推送覆盖。`preview` 一次一个 Blender，项目占写锁。另按[预演流程](references/step3-continuous-stage-and-qc.md)制作连续全片预演，与同角度实物对照、样张及风险片一起通过独审和用户确认后再 `render`，同一实现按顺序补缺帧，最多只用一个 Blender。定制项目在两个命令后都加 `--trust` 和已人工核对的程序摘要。
 4. `master` 仅生成待审件。干净母版 `output/vN/clean.mp4` 及 SRT、可选水印、烧录或切换版、分段、QC、证据图、出镜表和快照同目录。每次占用新版本目录，失败不更新有效清单。状态依次经 `review`、`approve`、`deliver`，须分别有独审、用户审批、实际交付回执。最后一条只登记已完成的交付，不发送、不发布。审批格式和范围见[审核分册](references/orchestration-and-audit.md)。
 5. 仅按需执行 `cover`，先按[封面分册](references/step6-cover-and-publish.md)确认三层标题和风格。交接时更新 `DECISIONS.md` 和 `HANDOFF.md`，记录授权、争议、未完成项、下一条命令和当前节点。
 

@@ -6,6 +6,8 @@
 
 编码前正确转换色彩。分段与母版按[公共复核表的 30 fps 机检口径](video-production/review-protocol.md)核对限幅 BT.709、逐帧时间戳、单帧黑场及拼接边界。终检传 `--chunks-dir`，无水印母版与各段首末帧必须逐一对应。
 
+批渲或恢复前，复核[选向记录](step1-5-creative.md)、实际模型和时间轴、[预演与审批材料](orchestration-and-audit.md)属同一版。按本片代表帧更新分段耗时及预算，若超出授权先停下。主机和节点都要确认本轮盲审及用户决定有效。
+
 ## 一、主字幕、结构指示短签与五大构图铁律
 
 立项计划记录以下配色中的一组，预检、批渲和返修均从与计划一致的 `design-tokens.json` 取色。
@@ -94,6 +96,7 @@
     --sweetspot-dir projects/<slug>/render/qc_vN \
     --json-out projects/<slug>/render/master_vN_metrics.json
   ```
+- 解码母版后把策划中的必看部位、动作和结论逐项对应到实际出镜表与时间码，分别标出独立可辨、随整体出现和未出现。重看前三秒、连续转场、静止观察期和结尾，按预演标准复核。缺少已承诺的重点先返修或由用户调整范围，保留原版和变更记录。
 - 导出全部**跨段前后紧邻帧**（每处切点的 `f_end - 1` 与 `f_end`）拼图 `render/master_vN_seams.jpg`，目检（及按需跨 Provider 独立终审）确认零黑帧、零跳闪、同机位运动连续后记录 `visual_pass`。按既定授权范围分别记录 `approved` 和实际交付的 `delivered`，样张批准不得冒充成片批准；
 - 仅按明确授权范围清理本项目远端临时原始 PNG 序列帧目录（`frames_C0*`）与本地临时预检拼图，**保留定稿 `chunk_0k_video.mp4`、主 `.blend` 工程、3D 脚本、必要仿真检查点与适用的 `bgm/` 校准母带**，支持后续任意单段秒级返修重拼。
 
