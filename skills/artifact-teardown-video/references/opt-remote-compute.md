@@ -1,33 +1,22 @@
-# 可选模块：远端算力分工、增量同步与并发保护（Step 2–5）
+# 实体拆解远端装配与续渲
 
-> **加载条件**：当工作区 `.env` 或 `AGENTS.md` 配置了 `REMOTE_COMPUTE_SSH` 远端算力与常驻语音节点时加载。所有连接地址、工作根目录与工具路径一律从工作区 `.env` / `AGENTS.md` 读取，**严禁将私有 IP、账号或个人挂载盘符写进技能文件，严禁向远端拷贝云端 API Key（如 `OPENAI_API_KEY`）或外置公版素材总库**。
+按工作区的 `AGENTS.md` 和配置使用 `REMOTE_COMPUTE_SSH`、`REMOTE_COMPUTE_WORK_ROOT`、`REMOTE_BLENDER_BIN`、`REMOTE_PYTHON_BIN`、`REMOTE_FFMPEG_BIN`、`REMOTE_FFPROBE_BIN`。沿用[跨机复现规则](video-production/reproducibility.md)。不在 Skill 或报告写入私有地址、账号、密钥、挂载点或认证链接。
 
----
+## 工作分配
 
-## 一、本机“留”与远端“迁”边界
+- 本机负责考据、实拍脱敏、分件和分镜设计、云端调用、审核、选曲与交付。多视图重建或生成素材遵守授权和预算。远端只接收已获准用于本片的输入，不复制云端凭据、整套素材库和音色库。
+- 远端在 `$REMOTE_COMPUTE_WORK_ROOT/projects/<project-slug>/` 内运行 Blender 建模、材质预检、仿真烘焙、逐帧渲染、编码与总装。使用实际可用的渲染后端，保留原有统一内存限制，不在 64GB 节点硬跑 14B 级视频扩散。仅选旁白时调用既有 `TTS_BASE_URL` 与 `ASR_BASE_URL`。
+- 开工前核对主机密钥、免密连接、剩余磁盘、工具路径与版本、渲染设备、实际使用的字体和纹理可读性。先用同一项目跑代表帧，检查字形、材质和色彩。缺依赖时说明影响，未经批准不安装、不改服务、不降级为平面动画。
 
-- **留在本机**：
-  1. 立项考证、`PD_MATERIALS_ROOT` 外置/本地公版库 `rg` 检索与 `research/pd-previews/` 候选小图裁切；
-  2. 口播文案定稿、向远端常驻语音服务发起 HTTP 合成/对齐请求；
-  3. **所有调用云端 API 的请求**（历史古地图云端去缝设色/生成宏观 `LOD-0`、Step 6 可选生成 `3:4` 封面无字底板 `*-raw.png`；若宏观 `LOD-0` 云端较慢，主会话先用本地确定性脚本秒出局部去缝底图推远端解锁 ④ 路 `--mode qc`）；
-  4. 入镜静态图净边与现代实景图人脸/车牌马赛克脱敏；
-  5. 各阶段独立目视审核、Stage 3.2 样张拍板、Step 4 用户逐段审看 `chunk_0k_preview.mp4` 拍板、Pixabay 选曲确认及 Step 6 标题/文案/封面真迹嵌回与终版归档。
-- **迁往远端算力节点（`REMOTE_COMPUTE_SSH`）**：
-  1. **常驻语音服务（Step 2）**：`TTS_BASE_URL`（`:8000`）与 `ASR_BASE_URL`（`:8001`）；
-  2. **Blender 工笔 3D 全流程（Step 3–4）**：`REMOTE_BLENDER_BIN` 执行单进程 `--mode qc`（仅拉回接触总表）、Stage 3.2 拍板后双进程（`≤ 2`）批渲及 `--shot <shot_id>` 单镜返修——**序列帧 `gongbi_assets/` 直接驻留远端磁盘就地消费，不跨网拉回本机**；
-  3. **OSM 三层 LOD 矢量栅格化（Step 3）**：`REMOTE_PYTHON_BIN` 跑 `Matplotlib` 输出分层高分底图；
-  4. **视频静音去台标与 `30/1` CFR 清洗（Step 3）**：`REMOTE_FFMPEG_BIN` 执行，本机仅拉回抽帧验真图；
-  5. **分段 2D 多进程渲染与 `--domcheck`（Step 4）**：远端逐段产出 `chunk_0k_video.mp4`（留远端待拼）与 `chunk_0k_preview.mp4`（**每段仅拉回轻量 `preview.mp4` 与甜区抽帧拼图供审片**）；
-  6. **无损流拷贝总装、整轨 `loudnorm`、压水印与客观机检（Step 5）**：远端就地完成并跑 [qc_video_master.py](../scripts/qc_video_master.py)，本机终审 `PASS` 后拉回干净母版、水印版与 `.srt`。
-- **算力路线约束**：不在 `64GB` 统一内存主机上硬跑 `14B` 级本地视频扩散模型（如 `Wan2.1 FLF2V`，耗时长易 swap 且古建形制失真），远端 GPU 聚焦零成本、形制 `100%` 可控的 Blender `Cycles + Freestyle`。
+## 装配和断点恢复
 
----
+1. 按清单以精确路径增量同步。包括本片脚本、参数、必要的模型与贴图、音频及[机检脚本](../scripts/qc_video_master.py)。双端核实散列和 `.blend` 外链，源材料只读。并行写入使用不相交的目录，禁用 `rsync --delete`。
+2. 预检只用一个 Blender 进程。先顺序烘焙有历史依赖的模拟，保留检查点、覆盖区间和输入版本。静态样张盲审通过且用户确认后，最多两个 Blender 进程读取同一份只读缓存，分写互斥帧区间。内存紧张或影响常驻语音服务时降并发。
+3. 按[分段与总装](step4-5-render-bgm-and-master.md)核对已完成帧。先拉回样张、分段机检结果、代表帧和必要审片片段，序列帧与模拟缓存留远端。完片双端验散列，按约定取回成片、审核证据及适用的声音和字幕资产。
+4. 断线先查进程、缓存和清单再决定是否补帧。收尾核验常驻语音与对齐服务仍健康。仅在授权范围内清理本次临时文件，保留定稿分段、模型、材质、脚本和复现所需的检查点。
 
-## 二、环境预检、增量同步与常驻服务保护
+## 2.1 节点命令
 
-1. **开工预检与阻塞即停**：读取 `REMOTE_COMPUTE_SSH`、`REMOTE_COMPUTE_WORK_ROOT`、`REMOTE_BLENDER_BIN`、`REMOTE_PYTHON_BIN`、`REMOTE_FFMPEG_BIN`、`REMOTE_FFPROBE_BIN`（HyperFrames 路径可用 `HYPERFRAMES_FFMPEG_PATH / FFPROBE_PATH / BROWSER_PATH`）；核验免密登录（不绕过主机密钥检查）、磁盘空间、GPU 渲染、中文字体（`NotoSansSC-Bold`、`LxgwWenKai`）与双猫精灵资源，在 `$REMOTE_COMPUTE_WORK_ROOT/projects/<project-slug>/` 建独立项目目录。**本机未装 Blender 且远端任一环节阻塞时，直接停在当前步骤报告卡点，严禁擅自本机安装 Blender 或降级为 2D 纸片动画**。
-2. **文件前缀白名单增量同步（严禁 `rsync --delete`）**：仅推送渲染必需的 `20–50 MB` 级白名单输入（打码后入镜照片、古地图底图、OSM JSON 缓存、配音母带/BGM 与渲染脚本）；**并行期跨机同步必须指定精确文件路径或互不相交的前缀白名单执行 `rsync -av`，严禁对共享 `assets/` 或 `render/` 附加 `--delete`**，防远端实测地图与本机脱敏图互删。
-3. **并发配额与常驻语音保护**：
-   - **Stage 3.1 窗口**：锁死 **`1 CPU`（`Matplotlib`）+ `1 GPU`（单进程 `Blender --mode qc`）** 轻量配额，确保 `local.llm.tts`（`:8000`）与 `local.llm.asr`（`:8001`）的 `mlx_audio.server` 零抢占、零抖动；
-   - **Stage 3.2 拍板后**：才放开双进程（上限 `≤ 2`）Blender 并发批渲；
-   - **远端附加验收与收尾**：冻结输入先跑覆盖切镜/插片边界短样及 `Chunk 01` 实测中文字形与 CFR，逐段拍板后再总装；收尾清理远端临时拆分目录与 `preview` 文件（保留终版对应的 `chunks/chunk_0k_video.mp4` 与 `gongbi_assets/` 供秒级局部返修），并实测 `:8000` / `:8001` 端口健康在线。
+见 [最小运行流程](../README.md)。传输以实际列出的相对文件名为准，固定程序和公共检查器随包冻结。工程输入先打开普通文件、拷贝到临时快照、校验素材与许可，再解除路径关联并从同一只读流传输。禁止跨目录、符号链接（共享库核准单曲除外）、音色目录和密钥配置。审批只发送本次所需的两份配对文件。节点已有异版工程文件先存入 versions，异版素材和生产清单停止覆盖。回传异版以摘要前缀另存。传输与制作共用写锁。终端日志可通过 remote log 核对。预检先检查当前进程和内存，节点繁忙则延后。技术测试只在新的隔离工作根下运行。
+
+正式项目以 remote preflight 查工具及负载，remote push 后逐项列出片内文件，remote run plan --revise 冻结节点版本。按阶段执行 remote run preview、render、master，逐次核查审批。remote pull output/v1/snapshot.json 自动按原路径取回整份清单（含 WAV、拼接表、分段、字幕和证据）。断线后原命令续传。摘要不符时，将错件移至 incoming/quarantine/预期摘要/实收摘要-随机值.bad，重新执行同一命令从头取回该件。旧版按目标名与预期摘要生成的 .partial.bad- 后接 12 位十六进制的坏件，复核确实不符后同样隔离。只有逐字节核对成功且暂存目录无未知文件、目录或链接时才整目录入位。已有异版保留，在 versions/快照摘要/ 下保存另一份。单文件按摘要前缀另存。节点继续运行 review、approve、deliver 时分别核对必要批准和真实回执。样件的联网入口一律拒绝，按 README 使用外部离线调度。

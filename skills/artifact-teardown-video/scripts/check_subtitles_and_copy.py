@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step 2 & Step 6 确定性文本门禁：SRT 单屏字幕规范、编导词泄露、首屏钩子绑定、三层标题字数与出行琐事禁词校验。"""
+"""Step 2 & Step 6 确定性文本门禁：SRT 单屏字幕规范、编导词泄露、首屏钩子绑定、三层标题字数与推定夸大禁词校验。"""
 
 from __future__ import annotations
 
@@ -24,12 +24,8 @@ LEAKED_NOTE_PATTERNS = (
     r"原照运镜",
 )
 CLICKBAIT_WORDS = ("炸裂", "逆天", "求你必看", "求你一定要看", "彻底疯了", "震惊全国")
-TRAVEL_TRIVIA_PATTERNS = (
-    (r"门票|票价|免票|免费开放|\d+\s*元/人", "门票/费用信息"),
-    (r"无需预约|需要预约|提前预约|公众号预约|小程序预约", "预约要求"),
-    (r"周一闭馆|闭馆日|开放时间|营业时间|\d{1,2}:\d{2}\s*[-~至到]\s*\d{1,2}:\d{2}", "开闭馆时间"),
-    (r"乘公交|\d+\s*路公交|公交车|特\d+路|专\d+路", "公交乘车路线"),
-    (r"步行\s*约?\s*\d+\s*(?:米|公里|km|m\b)|全程\s*约?\s*\d+(?:\.\d+)?\s*(?:公里|km)", "步行距离数字"),
+UNSUPPORTED_PATTERNS = (
+    (r"百分百复原|绝对还原|完全还原史实|业内第一|世界第一|永不磨损", "无依据的绝对表述"),
 )
 FOUR_DIGIT_YEAR_RE = re.compile(r"(?<!\d)(?:1\d{3}|20\d{2})(?!\d)")
 
@@ -40,6 +36,12 @@ def parse_srt_ts(groups: tuple[str, ...], offset: int) -> float:
 
 
 def cmd_subtitles(args: argparse.Namespace) -> int:
+    if not 1 <= args.hard_max_chars <= 16:
+        print("[FAIL] 主字幕硬上限只能收紧，不能超过 16 字", file=sys.stderr)
+        return 1
+    if not 0.9 <= args.min_dur < float("inf"):
+        print("[FAIL] 主字幕最短停留不得低于 0.9 秒", file=sys.stderr)
+        return 1
     raw = Path(args.srt).read_text(encoding="utf-8-sig").strip()
     if not raw:
         print("[FAIL] SRT 文件为空", file=sys.stderr)
@@ -53,6 +55,7 @@ def cmd_subtitles(args: argparse.Namespace) -> int:
     for idx, blk in enumerate(blocks, 1):
         lines = [ln.strip() for ln in blk.strip().splitlines() if ln.strip()]
         if len(lines) < 2:
+            errors.append(f"第 {idx} 条字幕块不完整")
             continue
         ts_idx = 1 if SRT_TIME_RE.match(lines[1]) else (0 if SRT_TIME_RE.match(lines[0]) else -1)
         if ts_idx == -1:
@@ -75,9 +78,9 @@ def cmd_subtitles(args: argparse.Namespace) -> int:
             errors.append(f"第 {idx} 条字幕 {char_len} 字超过硬上限 {args.hard_max_chars} 字: {txt!r}")
         elif char_len > args.max_chars:
             warnings.append(f"第 {idx} 条字幕 {char_len} 字超出推荐上限 {args.max_chars} 字（未超硬上限 {args.hard_max_chars}）: {txt!r}")
-        if dur + 1e-3 < args.min_dur:
+        if round(dur, 3) < args.min_dur:
             errors.append(f"第 {idx} 条字幕停留 {dur:.3f}s < 最短要求 {args.min_dur:.2f}s: {txt!r}")
-        if t0 + 1e-3 < prev_end:
+        if t0 < prev_end:
             errors.append(f"第 {idx} 条字幕起始时间 {t0:.3f}s 与上一条结束 {prev_end:.3f}s 重叠")
         prev_end = max(prev_end, t1)
 
@@ -101,10 +104,10 @@ def check_forbidden_text(label: str, text: str, errors: list[str], check_trivia:
         if w in text:
             errors.append(f"{label} 含禁用廉价营销惊叹词：{w!r}")
     if check_trivia:
-        for pat, desc in TRAVEL_TRIVIA_PATTERNS:
+        for pat, desc in UNSUPPORTED_PATTERNS:
             m = re.search(pat, text)
             if m:
-                errors.append(f"{label} 触碰出行琐事禁入红线（{desc}）：命中 {m.group(0)!r}")
+                errors.append(f"{label} 触碰推定夸大禁入红线（{desc}）：命中 {m.group(0)!r}")
 
 
 def cmd_copy(args: argparse.Namespace) -> int:
@@ -182,8 +185,8 @@ def main() -> int:
     p_s = sub.add_parser("subtitles", help="校验 .srt 单行字数、最短停留时长与零编导备注泄露")
     p_s.add_argument("--srt", required=True, help=".srt 字幕文件路径")
     p_s.add_argument("--max-chars", type=int, default=16, help="推荐单屏字数上限（默认 16）")
-    p_s.add_argument("--hard-max-chars", type=int, default=18, help="绝对单屏字数硬上限（默认 18）")
-    p_s.add_argument("--min-dur", type=float, default=0.9, help="单屏最短停留秒数（默认 0.9s）")
+    p_s.add_argument("--hard-max-chars", type=int, default=16, help="单行硬上限（默认 16，含标点，仅可收紧）")
+    p_s.add_argument("--min-dur", type=float, default=0.9, help="单屏最短停留秒数（默认 0.9s，仅可收紧）")
     p_s.set_defaults(func=cmd_subtitles)
 
     p_c = sub.add_parser("copy", help="校验口播稿首屏绑定、三层标题精确字数与双端禁词红线")

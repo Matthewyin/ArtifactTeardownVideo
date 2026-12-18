@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import secrets
+import subprocess
 import sys
 from pathlib import Path
 
@@ -62,6 +64,15 @@ def main() -> int:
     ws = Path(args.workspace).expanduser().resolve()
     proj = ws / "projects" / args.slug
 
+    helper = Path(__file__).resolve().parents[1] / "references/video-production/scripts/project.py"
+    if not helper.is_file():
+        print(f"[FAIL] 缺少本机公共规范工具：{helper}", file=sys.stderr)
+        return 1
+    plan_path = proj / "research" / "结构考据与分镜计划.md"
+    if not plan_path.exists() and any((proj / name).exists() for name in ("design-tokens.json", "render-manifest.json")):
+        print("[FAIL] 已有冻结参数但缺少原计划，请先恢复计划，不重新抽色", file=sys.stderr)
+        return 1
+
     for rel in PROJECT_DIRS:
         (proj / rel).mkdir(parents=True, exist_ok=True)
 
@@ -76,7 +87,6 @@ def main() -> int:
         else "官方规格书 / 专利结构图尺寸、组件分层清单、丝印与材料工艺、可验证机理边界"
     )
 
-    plan_path = proj / "research" / "结构考据与分镜计划.md"
     created_plan = False
     try:
         plan_file = plan_path.open("x", encoding="utf-8")
@@ -97,10 +107,26 @@ def main() -> int:
                 f"- **默认舞台架构**：完整亮相 → 原地爆炸拆开 → 逐件放大特写（对角稳立完整组合微缩参照）→ 微缩回正并物理套接复原 → 动态机理实演 → 复原定格\n"
                 f"- **状态跟踪**：`generated` → `technical_pass` → `visual_pass`（跨 Provider 盲审）→ `approved`（用户拍板）→ `delivered`\n"
                 f"\n## 一、结构防错与争议红线清单\n\n"
-                f"- （待 Step 1 考据后补全具体组件尺寸、铭文/丝印位置与争议排除项）\n",
+                f"- （待 Step 1 考据后补全具体组件尺寸、铭文/丝印位置与争议排除项）\n\n"
+                f"## 二、组件与装配依据\n\n"
+                f"| 组件 ID / 父件 | 尺寸、单位与出处 | 连接面 / 约束方式 | 运动轴、正向和范围依据 | 拆装先后与作用对象 | 材质、铭文或丝印 | 证实 / 存疑 / 仅示意 |\n"
+                f"| --- | --- | --- | --- | --- | --- | --- |\n",
             )
         created_plan = True
 
+    result = subprocess.run([sys.executable, str(helper), "init", str(proj), "--profile", "artifact"])
+    if result.returncode:
+        return result.returncode
+    defaults = {
+        "teardown.json": dict(slug=args.slug, subject=args.subject_type, audio="silent", subtitles="external", stage="diagonal", brand={}),
+        "components.json": dict(unit="m", parts=[]),
+        "timeline.json": dict(mode="continuous", shots=[], captions=[]),
+    }
+    for name, value in defaults.items():
+        path = proj/name
+        if not path.exists():
+            with path.open("x") as output:
+                json.dump(value, output, ensure_ascii=False, indent=2)
     print(f"[PASS] 项目目录已就绪：{proj}")
     print(f"  - 对象类型：{args.subject_type}")
     print(f"  - 子目录数：{len(PROJECT_DIRS)}")

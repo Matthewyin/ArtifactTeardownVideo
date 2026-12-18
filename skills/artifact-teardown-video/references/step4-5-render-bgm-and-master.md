@@ -1,12 +1,14 @@
 # Step 4 & Step 5 细则：排版红线、分段双进程批渲、Pixabay BGM 与无损总装
 
-全片遵循**“全局 `30fps` 左闭右开整数帧网格锁定 → 分段双进程批渲与缺帧断点续跑 → 逐段机检与甜区绿框复核 → `-c:v copy` 无损流拷贝拼接 → Pixabay 原页实查无 Content ID 选曲与整轨两遍 `loudnorm` 总装 → 跨段接缝终检”**闭环。
+全片遵循**“全局 `30fps` 左闭右开整数帧网格锁定 → 分段双进程批渲与缺帧断点续跑 → 逐段机检与甜区绿框复核 → `-c:v copy` 无损流拷贝拼接 → 按声音路线总装（有配乐时核验曲目，有声时整轨两遍 `loudnorm`） → 跨段接缝终检”**闭环。
 
 ---
 
+编码前正确转换色彩。分段与母版按[公共复核表的 30 fps 机检口径](video-production/review-protocol.md)核对限幅 BT.709、逐帧时间戳、单帧黑场及拼接边界。终检传 `--chunks-dir`，无水印母版与各段首末帧必须逐一对应。
+
 ## 一、主字幕、结构指示短签与五大构图铁律
 
-立项计划记录以下配色中的一组，预检、批渲和返修均从该计划取色。
+立项计划记录以下配色中的一组，预检、批渲和返修均从与计划一致的 `design-tokens.json` 取色。
 
 | 舞台背景色 | 主字幕字色 | 背景标注字色 | 文字描边色 |
 | --- | --- | --- | --- |
@@ -15,7 +17,7 @@
 | 深茶褐 `#654020` | `#FFF1DC` | `#EAD6BD` | `#352213` |
 
 ### 1. 底部主字幕规范（全片强制一致）
-- **定位**：居中落于 `x = 540, y = 1455`（严格处于 `y: 1420..1490` 字幕甜区，最大行宽 `996px`），单行 **`≤ 14–16` 字**（极限 `18` 字）绝不换行，单屏停留 `≥ 0.9s`，**彻底去除厚重黑底框**；
+- **定位**：居中落于 `x = 540, y = 1455`（严格处于 `y: 1420..1490` 字幕甜区，最大行宽 `996px`），单行 **`≤ 16` 字**（含标点）绝不换行，单屏停留 `≥ 0.9s`，**彻底去除厚重黑底框**；
 - **字体与描边**：无衬线粗体（`700`，如 `NotoSansSC-Bold`）默认 **`41px`**（超 `996px` 按 `1px` 微缩，下限 `36px`）；使用本片主字幕字色，配 `2px` 深色外描边；先叠**柔投影（`rgba(12, 16, 24, 0.24)`，`offsetY = 2`，高斯模糊 `radius ≈ 5` / `shadowBlur = 10`）**，再按本片文字描边色绘制外轮廓，最后填充字面。
 
 ### 2. 结构指示短签与标尺字号规范
@@ -36,12 +38,13 @@
 
 1. **左闭右开整数帧网格**：
    - 按叙事章节切分为 `Chunk 01..0N`（每段 `[f_start, f_end)`，`sum(f_end - f_start) == N`），脚本原生支持 `--chunk C0k --start-idx A --end-idx B --no-encode` 与 `--encode-only`；
-   - **编码锁死同一规格**：`1080×1920`、`30/1` 严格 CFR、`libx264 -profile:v high -level:v 4.2 -pix_fmt yuv420p -crf 17 -preset medium -g 30 -keyint_min 30 -sc_threshold 0 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -movflags +faststart`，保证段首第 `0` 帧强制 IDR 关键帧，为 Step 5 `-c:v copy` 无损拼接打牢基础。
+   - **编码锁死同一规格**：`1080×1920`、`30/1` 严格 CFR、`libx264 -profile:v high -level:v 4.2 -pix_fmt yuv420p -crf 17 -preset medium -g 30 -keyint_min 30 -sc_threshold 0 -color_range tv -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -movflags +faststart`，保证段首第 `0` 帧强制 IDR 关键帧，为 Step 5 `-c:v copy` 无损拼接打牢基础。
+   - 在[渲染清单](video-production/render-manifest.md)绑定组件、驱动、相机、灯光、材质及模拟缓存记录。运行 `project.py check` 核对变化。流体、烟雾或粒子按求解顺序烘焙，登记起始帧、预滚、种子、解算设置、检查点、缓存摘要及覆盖范围。只有缓存可按帧读取或可独立求值的区间才拆分并发。
 2. **双进程并发与重负载段加权切分**：
    - 远端 GPU 严格遵循 `≤ 2` 并发 Blender 进程（详见 [opt-remote-compute.md](./opt-remote-compute.md)）；
    - 遇到前快后慢分段（如前半段实体金属 `~2s/帧`，后半段 16 bounce 半透明 X 光与粒子烟雾 `~6.5s/帧`），**禁止简单 50/50 均分帧数**，应按预估渲染耗时加权切分（例如前快+少慢 vs 纯慢），避免单进程长尾空转。
 3. **中断断点续跑纪律（严禁盲目 `rm -rf` 重渲）**：
-   - 遇到 SSH 断开或会话重启恢复时，先在远端只读检查：① 是否仍有存活的渲染进程（若有则继续等待不重复启动）；② 已有 `frames_C0k/frame_*.png` 中有效文件（如 `size > 10 KB`）的连续区间与缺失区间；③ 仅对缺失帧补渲或对已齐全部帧直接执行纯 CPU 封装，零浪费已完成算力。
+   - 遇到 SSH 断开或会话重启恢复时，先在远端只读检查：① 是否仍有存活的渲染进程（若有则继续等待不重复启动）；② 已有 `frames_C0k/frame_*.png` 中可完整解码、分辨率正确且对应冻结输入和全局帧号的区间；③ 对损坏、缺失或已失效的帧补渲。模拟输入变更时从最早受影响帧之前的有效检查点顺序重算，无有效检查点则从预滚起点重算。已齐帧先验证接缝再封装。
 4. **逐段机检与甜区复核**：
    - 每段拉回后立即运行确定性校验并标记状态 `generated → technical_pass → visual_pass`：
      ```bash
@@ -50,7 +53,7 @@
        --chunk-only --expected-frames <len> \
        --json-out projects/<slug>/render/chunks/c0k_metrics.json
      ```
-   - 抽取 `6` 帧关键帧叠加绿/蓝甜区参考线复核（重点检查悬空顶件与微缩组边界）；若某段发现构图或推镜时机瑕疵，仅重渲该单段，其余过审分段 `100%` 复用。
+   - 抽取 `6` 帧关键帧叠加绿/蓝甜区参考线复核（重点检查悬空顶件与微缩组边界）；若某段发现构图或推镜时机瑕疵，按依赖重渲实际受影响段，核查相邻接点及模拟尾部。
 
 ---
 
@@ -60,7 +63,11 @@
 - 全部定稿分段写入 `concat_list.txt`，执行 `ffmpeg -f concat -safe 0 -i concat_list.txt -c:v copy -an` 秒级无损拼合，精确总帧数 `N = sum(f_end - f_start)`；
 - **版本递增保护**：历史成片 `*-成片-v1.mp4 / v2.mp4 / ...` 一律保留不动，任何调整（如改配乐、微调单段后重拼）均递增版本号输出新文件。
 
-### 2. Pixabay Music 原页实查无 Content ID 配乐
+用户明确选择完全无声交付时，从拼接结果以 `-c:v copy -an` 输出新版本，跳过下列选曲和混音，直接进入本节第 4 项。无旁白但有音乐时仍走有声流程。
+
+### 2. 选配音乐时，Pixabay Music 原页实查无 Content ID 配乐
+
+仅口播时直接到第 3 项，跳过曲目裁剪和配乐混合。
 - **唯一默认免版权检索源**：`https://pixabay.com/music/`（含 `/zh/music/`）；
 - **强制逐页实查（严禁凭搜索摘要选曲或编造链接）**：
   - 使用本地浏览器工具（如 `ego-browser`）打开每一首候选曲目原页，实核以下字段：曲名、作者、精确时长、配器简介、是否纯器乐无人声、以及页面是否存在 **`Content ID Registered`**（凡标注 Content ID 注册者一票否决剔除）；
@@ -68,7 +75,7 @@
 - **按对象风格呈报 `2–3` 首备选**（如需分段情绪对比则分两类各给 `2–3` 首，附原页直链、时长、配器与无 Content ID 核验状态），交用户试听拍板：
   - 历史文物拆解：优先古琴、古筝、箫笛等克制雅乐，**无口播短片（`60–90s`）往往一首沉静单曲贯通全片比中途硬切更统一**；
   - 现代工业拆解：优先极简电子脉冲、现代室内弦乐或低频氛围器乐；
-- 用户选定后通过浏览器原页下载至 `projects/<slug>/bgm/`，同步登记完整溯源表至 `projects/<slug>/bgm/AUDIO_CREDITS.md`。
+- 用户选定后在原页下载，按 SHA-256 去重后仅存共享库，登记库根和片内两份 `AUDIO_CREDITS.md`。片内只建同名单曲链接。
 
 ### 3. 整轨两遍线性 `loudnorm` 校准与合流
 - 先用 `ffprobe` / 分秒 RMS 分析曲目波形，跳过开头静音前导（如 `0.95s` 静音），选取起伏最贴合视频节奏的连续乐段；片头加 `0.5s` 正弦淡入、片尾加 `2.5–3.0s` 正弦淡出（若双曲拼接则在切点做 `3.0–3.6s` 等功率正弦 `acrossfade`）；
@@ -78,13 +85,21 @@
 - 与无损视频流 `-c:v copy -c:a copy` 合流输出 `projects/<slug>/<slug>-成片-vN.mp4`。
 
 ### 4. 全项机检、跨段接缝抽帧与收尾清理
-- 运行终检脚本确认 `technical_pass`：
+- 运行终检脚本确认 `technical_pass`。下例为有声版，完全无声的母版追加 `--silent-master`，有水印版再传 `--watermark-video <路径>`。`--chunk-only` 只验独立分段，不能代替母版终检。
   ```bash
   python3 <skill-dir>/scripts/qc_video_master.py \
     --video projects/<slug>/<slug>-成片-vN.mp4 \
     --chunks-dir projects/<slug>/render/chunks \
     --expected-frames <N> \
+    --sweetspot-dir projects/<slug>/render/qc_vN \
     --json-out projects/<slug>/render/master_vN_metrics.json
   ```
-- 导出全部**跨段前后紧邻帧**（每处切点的 `f_end - 1` 与 `f_end`）拼图 `render/master_vN_seams.jpg`，目检（及按需跨 Provider 独立终审）确认零黑帧、零跳闪、同机位像素级连续后标记 `visual_pass → delivered`；
-- 清理远端临时原始 PNG 序列帧目录（`frames_C0*`）与本地临时预检拼图，**保留定稿 `chunk_0k_video.mp4`、主 `.blend` 工程、3D 脚本与 `bgm/` 校准母带**，支持后续任意单段秒级返修重拼。
+- 导出全部**跨段前后紧邻帧**（每处切点的 `f_end - 1` 与 `f_end`）拼图 `render/master_vN_seams.jpg`，目检（及按需跨 Provider 独立终审）确认零黑帧、零跳闪、同机位运动连续后记录 `visual_pass`。按既定授权范围分别记录 `approved` 和实际交付的 `delivered`，样张批准不得冒充成片批准；
+- 仅按明确授权范围清理本项目远端临时原始 PNG 序列帧目录（`frames_C0*`）与本地临时预检拼图，**保留定稿 `chunk_0k_video.mp4`、主 `.blend` 工程、3D 脚本、必要仿真检查点与适用的 `bgm/` 校准母带**，支持后续任意单段秒级返修重拼。
+
+
+## 2.1 分层复用
+
+按 [工程字段](engine.md) 操作。下文旧版手工命令的分段命名在总装目录下继续使用。三维联合光影和主视图编号来自同一帧，逐帧检查 PNG、NumPy 编号阵列、输入身份和双方摘要。三维层与短签合成层分开，镜头局部改动只重算对应分镜；公共几何变化保守重算共享场景。字幕、选曲、水印不参与三维帧缓存。画面缓存保留在节点。交付目录以新版本单独保存分段副本，任何失败均保留前版和本次诊断资料。
+
+每镜可用 motifs 列出该镜实际保留的纹饰，未指定时保留全部。镜头规格包含 Blender 二进制摘要、版本、CPU 设备与采样设置。编码段另绑 FFmpeg 版本与参数。生产默认 lighting_layers=true，保留 48 采样浮点多层 EXR，每帧预留至少 350 MiB。测试样件可显式开启。光影层以真实遮挡后的对象编号拆分，保存直接和间接漫射、反射、透射、自发光及降噪残差。grading 下用构件 ID 指定 exposure、saturation，或用 light 下的 diffuse_direct、diffuse_indirect、glossy_direct、glossy_indirect、transmission_direct、transmission_indirect、emission 调整增益。保留原视图变换并按线性通道比例调整显示图。改灯位、遮挡、材质或几何必须重算受影响的三维镜头。
