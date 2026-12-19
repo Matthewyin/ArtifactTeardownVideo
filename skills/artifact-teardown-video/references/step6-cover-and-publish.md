@@ -19,6 +19,8 @@
 
 本片 `publish.json` 提供 `cover_title、channels_title、xhs_title、style、view、images、body_text、source、inference`。`images` 为已登记图片路径数组，除 C 外限一张。正文从器物细节或机构疑问开始，用动作说明结论。文物给出馆藏编号、图版或报告依据，推定复原注明争议。工业品标明具体型号、规格版本和适用范围。无推定时明确说明。禁止杜撰技术性能、铭文和权属。
 
+按[互动指南第 5 节](audience-memory.md)为每个目标平台另附一条置顶追问草稿与对应片段，放在项目文案区或直接随交付消息提供。用 `check_subtitles_and_copy.py copy --body-file` 分别检查草稿禁词。不向 `publish.json` 添加字段，不改合成器已生成的发布稿和审批摘要。若问题进入正文，合成前写入 `body_text`，内容变更重新送审。
+
 A–H 封面主标统一使用本机 `~/Library/Fonts/优设标题黑.ttf` 或 `~/Library/Fonts/YouSheBiaoTiHei.ttf`。渲染器校验内部 family `YouSheBiaoTiHei`，缺失、无法读取或指向其他字体时停止出图。 图注和新旧对照标签沿用 `brand.font`。
 
 运行 `python3 "$T" cover`。核对 `cover-image/风格-vN` 的原图字节副本、1200×1600 封面、300×400 缩略图、发布稿与送审摘要。逐字看手机缩略图，复查真实部件数、开口方向、纹饰和品牌。原图中的文字可能在缩小后不可读，优先使用无签原图。脚本核对登记摘要、主题证据、画幅、文本框和标题反差，视图真伪由人工对照原件。确认通过后按用户选配清单交付，不自动发布。

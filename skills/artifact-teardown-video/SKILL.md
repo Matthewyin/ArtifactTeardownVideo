@@ -1,6 +1,6 @@
 ---
 name: artifact-teardown-video
-description: 为历史文物、古代机械、古建筑构造和现代工业产品策划并制作竖屏三维科普视频。适用于结构拆解、工作原理、微观纹饰、实物对比、建筑空间游览与使用情境复原。先考据和评估建模深度，再选路线、建模、动态预演、分段渲染及按需制作封面文案。不适用于景点地图漫步、纯实拍开箱或软件界面录屏。
+description: 为历史文物、古代机械、古建筑构造和现代工业产品策划并制作竖屏三维科普视频。适用于结构拆解、工作原理、微观纹饰、实物对比、观展互动与评论选题、建筑空间游览与使用情境复原。先考据和评估建模深度，再选路线、建模、动态预演、分段渲染及按需制作封面文案。不适用于景点地图漫步、纯实拍开箱或软件界面录屏。
 ---
 
 # 实体三维拆解科普视频全链路（Artifact Teardown Video）
@@ -60,6 +60,7 @@ description: 为历史文物、古代机械、古建筑构造和现代工业产�
 | **子 Agent / 跨 Provider 盲审派发与审核表** | [references/orchestration-and-audit.md](./references/orchestration-and-audit.md) | `shasum -a 256` + [scripts/qc_video_master.py](./scripts/qc_video_master.py) |
 | **Step 1 结构考据、多视角实拍与防错红线** | [references/step1-subject-and-facts.md](./references/step1-subject-and-facts.md) | — |
 | **Step 1.5 创作策划与范围选择** | [选题、三案与三档评估](references/step1-5-creative.md) | `shasum -a 256` 核对所选版本 |
+| **新片互动、实物辨认、置顶草稿或评论复盘** | [观众观察与经验](references/audience-memory.md) | 随选向设计，按实物与预演核对。单做复盘不建模 |
 | **Step 2 混合 3D 建模、洁净分件与材质光效** | [references/step2-hybrid-3d-modeling.md](./references/step2-hybrid-3d-modeling.md) | [scripts/tripo_multiview.py](./scripts/tripo_multiview.py) |
 | **Step 3 观看路径、关键帧与动态预演** | [references/step3-continuous-stage-and-qc.md](./references/step3-continuous-stage-and-qc.md) | — |
 | *└─ 按需：配置了 `REMOTE_COMPUTE_SSH` 远端节点* | [references/opt-remote-compute.md](./references/opt-remote-compute.md) | — |
@@ -77,10 +78,11 @@ description: 为历史文物、古代机械、古建筑构造和现代工业产�
 ### Step 1：多视角采集、一手考据与争议红线（读 `step1-subject-and-facts.md`）
 - 收集 `3–4` 张无遮挡多角度参考实拍（正/侧/背/细节）存入 `assets/refs/`；
 - 依据一手权威来源（文物查发掘报告/馆藏档案；工业品查官方规格书/专利图）锁定真实物理尺寸、可拆组件清单、铭文/丝印准确位置与**《结构防错与争议红线清单》**（学界/业界存疑机制一律不画或明示推测）。
+- 按[互动指南](references/audience-memory.md)查相关往期和已授权的反馈，找 3–5 条观展、辨认或使用经历，分清俗称、个人判断与实物证据。材料不足报实数。
 
 ### Step 1.5 建模前选向（读[创作策划](references/step1-5-creative.md)）
 
-- 结合原件、特色素材与往期，筛选 10 个知识点，证据不足按实数。给三条有不同看点的路线、前三秒声画与收尾，比较精华版、完整版、深度版的覆盖、成本和工期。推荐一个组合。
+- 结合原件、特色素材与往期，筛选 10 个知识点，证据不足按实数。给三条有不同看点的路线、前三秒声画与收尾，比较精华版、完整版、深度版的覆盖、成本和工期。每案说明哪一处能让观众自己发现、可以补充什么。随推荐组合保留 1–2 处自然互动，不适合可省略。
 - 一次确认路线与深度，允许混搭。已指定或明确授权代选的部分不重复问。未定时先交策划，暂停建模。续作按原决定处理，技术样件与单项咨询不走新片审批。
 
 ### Step 2：混合 3D 建模与真实质感资产（读 `step2-hybrid-3d-modeling.md`）
@@ -89,7 +91,7 @@ description: 为历史文物、古代机械、古建筑构造和现代工业产�
 - 仅对有分件和壁厚依据的区域在 Blender 中按需执行焊接去重 + `bisect_plane` 质心分区 + `SOLIDIFY` 薄壁掏空（严禁对高面数重建网格直接硬做 `EXACT` 布尔），再参数化精建活动机构、滑槽、啮合榫头与铭文/丝印带，冻结可复现的引擎、构件与 `render/assembly-<摘要>.blend`，定制项目另存建模脚本。
 
 ### Step 3 观看路径、预演与盲审（读[舞台预检](references/step3-continuous-stage-and-qc.md)及[审核规则](references/orchestration-and-audit.md)）
-- 按所选路线编排 `timeline.json`。可拆件采用真实拆装和对角完整参照，单体用环绕与同步细节，多对象保持身份对应，游览保持空间连续。需要定制时仅用本次获批的程序。
+- 按所选路线编排 `timeline.json`。可拆件采用真实拆装和对角完整参照，单体用环绕与同步细节，多对象保持身份对应，游览保持空间连续。需要定制时仅用本次获批的程序。依照[观察与揭示](references/audience-memory.md)让所指细节保持可见。无旁白靠动作表达，已选无字时不加互动字幕。
 - 单进程出 8–12 张关键帧，另附同角度对照、代表性动作和低成本连续全片预演。检查静音可懂性、特写停留与转场。用户批准派发后进行跨 Provider 独立视觉盲审，`research/审核记录-视觉资产阶段.md` 获得 `PASS` 后，将同版材料一次交用户确认，方可批渲。
 
 ### Step 4：远端双进程分段批渲与断点续跑（读 `step4-5-render-bgm-and-master.md` + `opt-remote-compute.md`）
@@ -100,11 +102,12 @@ description: 为历史文物、古代机械、古建筑构造和现代工业产�
 - 全部 `chunk_0k_video.mp4` 以 `ffmpeg -f concat -safe 0 -c:v copy` 无损拼接；无声成片跳过选曲、混音、响度检测，核验母版及可选水印版无音轨。
 - **BGM 实页核验**（仅选配音乐时）：在 `https://pixabay.com/music/` 使用浏览器逐页实查（剔除任何 `Content ID Registered` 与不匹配人声曲，触发人机验证须交用户手动处理严禁绕过），向用户呈报纯器乐候选清单；确认后按 SHA-256 去重存入共享库，登记总台账，本片 `bgm/` 建同名链接并写入 `bgm/AUDIO_CREDITS.md`；
 - 有声版在整条连续音轨上一次性执行**两遍线性 `loudnorm`** 校准至 `EBU R128 -14.0 ± 0.5 LUFS`、`TP ≤ -1.0 dBTP`、`LRA 3.5–7.0 LU`（`AAC 48000 Hz stereo`），与无损视频流合流递增输出 `*-成片-vN.mp4`。
-- 逐段对照策划和实际出镜表，核验首屏、关键动作、答案及收尾。未出现的内容不得计入交付或标题。
+- 逐段对照策划和实际出镜表，核验首屏、关键动作、互动所指的可见细节、答案及收尾。未出现的内容不得计入交付或标题。
 - 两种交付方式均传 `--chunks-dir`，无声版加 `--silent-master`。跑通 [scripts/qc_video_master.py](./scripts/qc_video_master.py) 全项音视频机检并抽查全部跨段紧邻帧（零黑帧零跳闪），仅在已授权范围内清理本次临时帧与预检图，保留审核证据、定稿分段 MP4 和 3D 脚本。
 
 ### Step 6（可选）：三层标题、`3:4` 封面与发布文案包（读 `step6-cover-and-publish.md`）
 - 仅当用户要求产出发布素材时进入：先拍板三层互补标题并跑 [scripts/check_subtitles_and_copy.py](./scripts/check_subtitles_and_copy.py) 验字数与禁词 → 确认 `A–H` 封面风格出 `3:4` 封面（主标统一使用本机优设标题黑 `YouSheBiaoTiHei`，保留 `*-raw.png`）→ 交付完整发布包。
+- 需要发布文案时分平台附置顶评论草稿，不自动发送。有真实反馈或单独复盘时，按[互动指南第 5 节](references/audience-memory.md)筛选下期线索，回到 Step 1 核实。
 
 ---
 

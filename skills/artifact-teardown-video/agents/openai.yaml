@@ -1,4 +1,4 @@
 interface:
   display_name: "artifact-teardown-video（实体三维拆解视频）"
-  short_description: "从实物考据、三种观看路线与分档估算，到三维拆解、动态预演和竖屏交付"
+  short_description: "从实物考据、观看路线与互动设计，到三维拆解、动态预演、竖屏交付和评论复盘"
   default_prompt: "用 $artifact-teardown-video 制作一期文物结构科普视频，完成考据后先给我三种观看路线和分档估算，选定后再建模。"
