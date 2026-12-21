@@ -6,6 +6,8 @@
 
 [实物辨认与评论互动](skills/artifact-teardown-video/references/audience-memory.md)从观展经历和器物细节安排观察与揭示，区分使用经验与实物证据。支持无旁白、无字表达，按需提供置顶评论草稿和反馈复盘。
 
+[可选离线动效 1.0](skills/artifact-teardown-video/references/video-production/motion.md) 支持多轨定时、路径运动、轮廓渐绘、局部聚焦、跟随标注、遮罩与逐帧缓存。制备端需自备 GSAP 3.15.0 和两项插件，设置 `GSAP_DIST` 并指定或自动查找 Chrome。无动效项目与冻结后的合成端无需浏览器和 GSAP。
+
 ## 安装
 
 ```bash

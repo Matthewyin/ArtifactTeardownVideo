@@ -161,15 +161,25 @@ def push_inputs(items,cfg):
 
         names=dict.fromkeys(items)
         need(sum(name.startswith("bgm/") and name!="bgm/AUDIO_CREDITS.md" for name in names)<=1,"每次只允许单曲实体")
-        files={name:allowed(name,freeze=freeze) for name in names}
-        verify_transfer(files,cfg)
+        files={}
+        for name in names:
+            try:
+                files[name]=allowed(name,freeze=freeze)
+            except ValueError as error:
+                raise ValueError(f"{name} 校验失败：{error}") from error
+        project_files=files.copy()
         for name in ["teardown.py","qc_video_master.py","check_subtitles_and_copy.py",*["engine/"+n+".py" for n in ("common","passes","layers","dynamics","studio","plan","assets","render","audio","master","voice","remote","cover")]]:
             need((SCRIPTS/name).is_file(),"引擎文件缺失")
             dest="runtime/skills/teardown/scripts/"+name
             files[dest]=freeze(dest,SCRIPTS/name)
-        for name in ("scripts/project.py","templates/design-tokens.json","templates/render-manifest.json"):
+        for name in ("scripts/project.py","scripts/motion_layer.py","scripts/motion_transfer.py","templates/design-tokens.json","templates/render-manifest.json"):
             dest="runtime/references/video-production/"+name
             files[dest]=freeze(dest,PUBLIC/name)
+        if "render-manifest.json" in files:
+            import runpy
+            verify=runpy.run_path(str(PUBLIC/"scripts/motion_transfer.py"))["verify"]
+            verify("artifact",read(files["render-manifest.json"]),files)
+        verify_transfer(project_files,cfg)
         for name,path in files.items():
             before=identities[name]
             now=path.lstat()

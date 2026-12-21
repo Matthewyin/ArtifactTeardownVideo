@@ -95,6 +95,15 @@ def validate(cfg,parts,time):
         prev=c["end"]
     return sorted(files)
 
+def motion_module():
+    import sys
+    from .common import PUBLIC
+    if str(PUBLIC/"scripts") not in sys.path:
+        sys.path.insert(0,str(PUBLIC/"scripts"))
+    import motion_layer
+    return motion_layer
+
+
 def build():
     cfg=config()
     parts=read(local("components.json"))
@@ -153,7 +162,9 @@ def build():
         relevant=[dict(part,motifs=[m for m in part.get("motifs",[]) if "motifs" not in s or m["id"] in s["motifs"]]) for part in parts["parts"]]
         geom=[inputs[k] for k in shared if k not in (PLAN,"rights","design","components.json") and k not in omitted]
         quality=[s["start"]+(s["end"]-s["start"])//2] if i==1 else []
-        spec=dict(shot=s,stage=cfg["stage"],deps=geom,parts=relevant,unit=parts["unit"],demo=fixture(cfg),engine=sources["studio.py"],mode=time["mode"],
+        geometry=dict(s)
+        motion=geometry.pop("motion",None)
+        spec=dict(shot=geometry,stage=cfg["stage"],deps=geom,parts=relevant,unit=parts["unit"],demo=fixture(cfg),engine=sources["studio.py"],mode=time["mode"],
                   backend=tools["blender"],samples=4 if fixture(cfg) else 48,quality=quality)
         if cfg.get("lighting_layers",not fixture(cfg)):
             spec.update(passes=sources["passes.py"],quality=list(range(s["start"],s["end"])),samples=48)
@@ -163,10 +174,23 @@ def build():
         need(read(path)==spec,"冻结镜头参数被修改")
         inputs[s["id"]]=record(path)
         chunks.append(dict(id=f"C{i:02}",start=s["start"],end=s["end"],depends=shared+[s["id"]],signature=sig,spec=str(path)))
+        if "motion" in s:
+            layer=motion_module()
+            tools["motion_sha256"]=digest(layer.__file__)
+            chunks[-1]["motion"]=motion
+            for file in layer.bind(s,"artifact"):
+                registered(local(file))
+                inputs[file]=record(local(file))
+                chunks[-1]["depends"].append(file)
+            inputs["motion_rights"]=record(local("assets/manifest.json"))
+            chunks[-1]["depends"].append("motion_rights")
     return dict(inputs=inputs,chunks=chunks,total_frames=time["shots"][-1]["end"],tools=tools)
 
 def frozen():
+    import runpy
+    from .common import PUBLIC
     mf=read(local(MF))
+    runpy.run_path(str(PUBLIC/"scripts/motion_transfer.py"))["verify"]("artifact",mf)
     current=build()
     need(all(mf[k]==v for k,v in current.items()),"输入或程序已变更，核对后 plan --revise")
     check()

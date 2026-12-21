@@ -19,6 +19,8 @@ description: 为历史文物、古代机械、古建筑构造和现代工业产�
 
 用户当前指令优先于 Skill。原初始化命令同时建立[本片设计参数](references/video-production/design-tokens.md)、`render-manifest.json`、`DECISIONS.md`、`HANDOFF.md`，已存在的文件保留。只做咨询、考证或文案时无需初始化。Step 1–3 将组件编号、父子装配关系和枢轴从考据带入建模，按轨迹和复位误差验收。Step 4 按仿真缓存与相机连续性判断能否补帧。
 
+**可选 GSAP 动效 1.0**　Step 3 在 timeline.json 的目标镜加 motion。构件特征逐帧投影到 anchors 并填 part，用编号图核对遮挡，批渲与预演共用，照旧送审连续三维运动。将 S 指向本技能目录，在片内运行 `python3 -B "$S/scripts/motion.py" assets/move.json`，见[七项动效、适用边界和复验命令](references/video-production/motion.md)。未选镜头不填该字段。
+
 按需查[公共规范](references/video-production/README.md)。分镜或获批派发时补齐[任务书](references/video-production/shot-contract.md)，跨机装配前[冻结输入](references/video-production/reproducibility.md)，分段与续渲前[检查清单](references/video-production/render-manifest.md)，送审时[分级复检](references/video-production/review-protocol.md)，切换阶段或中断时[记录决定与恢复点](references/video-production/handoff.md)。沿用本流程的预算、审批和审核分工。
 
 ---

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
 from .common import config, local, read, save, digest, key, need, approval, fixture, record, font, SCRIPTS, ff, FF, PROBE
-from .plan import frozen
+from .plan import frozen, motion_module
 
 ENCODE=["-movie_timescale","90000","-video_track_timescale","90000","-c:v","libx264","-x264-params","colorprim=bt709:transfer=bt709:colormatrix=bt709:range=tv","-preset","fast","-crf","15","-pix_fmt","yuv420p","-colorspace","bt709","-color_range","tv","-color_primaries","bt709","-color_trc","bt709","-flags","+cgop","-g","60","-threads","4"]
 
@@ -89,11 +89,16 @@ def compose(frame,cfg,parts,colors):
     if fixture(cfg) or uncertain or any(p["confidence"]=="示意" for p in parts) or any(a.get("basis","示意")=="示意" for a in shot["actions"]):
         tag="技术样片 · 原理示意" if fixture(cfg) else "复原推测" if uncertain else "原理示意"
         label(im,(50,234),tag,face,[48,205,560,265],colors["annotation"],colors["outline"],1,"lm")
+    if "motion" in shot:
+        info=motion_module().overlay(im,shot["motion"],frame["f"],face,ids=ids,indices=meta["indices"],avoid=boxes)
+        boxes.extend(info["labels"].values())
     return im,boxes
 
 def frames(mf):
     for c in mf["chunks"]:
         spec=read(c["spec"])
+        if "motion" in c:
+            spec["shot"]["motion"]=c["motion"]
         base=local("render/layers/"+c["signature"])
         base.mkdir(parents=True,exist_ok=True)
         for f in range(c["start"],c["end"]):
@@ -204,6 +209,14 @@ def main(args):
     anchors=set()
     for s in time["shots"]:
         anchors.update([s["start"],s["end"]-1,*s.get("risk",[])])
+        if "motion" in s:
+            pack=motion_module().package(s["motion"])
+            for t in pack["job"]["tracks"]:
+                for field in ("start","stop","end"):
+                    value=t.get(field)
+                    f=pack["job"].get("cues",{}).get(value,value)
+                    if f is not None and s["start"]<=f<s["end"]:
+                        anchors.add(f)
         for a in s["actions"]:
             for x,_ in a.get("curve",[[.4,1],[.6,1]]):
                 anchors.add(s["start"]+round(x*(s["end"]-s["start"]-1)))
