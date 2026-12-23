@@ -41,7 +41,7 @@ python3 "$T" master
 2. 选旁白时先审稿，再本机 `voice`，重做一条用 `voice --redo seg_02`。核对逐句 ASR、试听和 SRT，用户确认后再 `plan --revise`。其他声音模式不调用语音服务。
 3. [远端分册](references/opt-remote-compute.md)说明节点与同步要求。首次推送清单后，返修只推具体输入，远端 `plan --revise` 冻结节点版本。若旧清单不同，不重复推送覆盖。`preview` 一次一个 Blender，项目占写锁。另按[预演流程](references/step3-continuous-stage-and-qc.md)制作连续全片预演，与同角度实物对照、样张及风险片一起通过独审和用户确认后再 `render`，同一实现按顺序补缺帧，最多只用一个 Blender。定制项目在两个命令后都加 `--trust` 和已人工核对的程序摘要。
 4. `master` 仅生成待审件。干净母版 `output/vN/clean.mp4` 及 SRT、可选水印、烧录或切换版、分段、QC、证据图、出镜表和快照同目录。每次占用新版本目录，失败不更新有效清单。状态依次经 `review`、`approve`、`deliver`，须分别有独审、用户审批、实际交付回执。最后一条只登记已完成的交付，不发送、不发布。审批格式和范围见[审核分册](references/orchestration-and-audit.md)。
-5. 仅按需执行 `cover`，先按[封面分册](references/step6-cover-and-publish.md)确认三层标题和风格。交接时更新 `DECISIONS.md` 和 `HANDOFF.md`，记录授权、争议、未完成项、下一条命令和当前节点。
+5. 完整制作执行 `cover`，先按[封面分册](references/step6-cover-and-publish.md)确认三层标题和风格。成片获批、封面和文案定稿后，按 [Step 7](SKILL.md#step-7-视频号和小红书草稿箱) 在本机存双平台视频草稿并回读。交接时更新 `DECISIONS.md` 和 `HANDOFF.md`，记录授权、争议、未完成项、下一条命令和当前节点。
 
 ## 回归与边界
 

@@ -1,25 +1,32 @@
 ---
 name: artifact-teardown-video
-description: 为历史文物、古代机械、古建筑构造和现代工业产品策划并制作竖屏三维科普视频。适用于结构拆解、工作原理、微观纹饰、实物对比、观展互动与评论选题、建筑空间游览与使用情境复原。先考据和评估建模深度，再选路线、建模、动态预演、分段渲染及按需制作封面文案。不适用于景点地图漫步、纯实拍开箱或软件界面录屏。
+description: 为历史文物、古代机械、古建筑构造和现代工业产品策划并制作竖屏三维科普视频。适用于结构拆解、工作原理、微观纹饰、实物对比、观展互动与评论选题、建筑空间游览与使用情境复原。先考据和评估建模深度，再选路线、建模、动态预演、分段渲染、制作封面文案，审核通过后存入视频号和小红书草稿箱。不适用于景点地图漫步、纯实拍开箱或软件界面录屏。
 ---
 
 # 实体三维拆解科普视频全链路（Artifact Teardown Video）
 
-先让观众看清一个问题，再用实物证据和三维运动给出答案。可拍单件、成组对象或古建筑，交付 `9:16` 竖屏视频，按需制作三层标题、`3:4` 封面与发布文案。
+先让观众看清一个问题，再用实物证据和三维运动给出答案。可拍单件、成组对象或古建筑，交付 `9:16` 竖屏视频，完整制作包含三层标题、`3:4` 封面与发布文案。
 
 > **新片顺序**　考据后先确定观看路线和制作深度，再建模。动作节奏先于帧网格。实物对照、全要素样张、代表性动态选段和连续全片预演一起送审，跨 Provider 独立视觉盲审通过并由用户确认后才批渲，合格分段用 `-c:v copy` 总装。
 
 ## 2.1 执行入口
 
-生产步骤按下文 Phase 0 与 Step 1–6 顺序执行。命令从 [README](README.md) 进入，按需读 [工程字段与示例](references/engine.md)。统一入口为 [scripts/teardown.py](scripts/teardown.py)，默认连续镜头，明确批准后可用多镜。动作先定轴，旁白适配动作。无旁白时不得调用语音服务。可完全静音、只配乐、只旁白或混合，字幕与短签分轨。仅派生版可烧录。
+生产步骤按下文 Phase 0 与 Step 1–7 顺序执行。命令从 [README](README.md) 进入，按需读 [工程字段与示例](references/engine.md)。统一入口为 [scripts/teardown.py](scripts/teardown.py)，默认连续镜头，明确批准后可用多镜。动作先定轴，旁白适配动作。无旁白时不得调用语音服务。可完全静音、只配乐、只旁白或混合，字幕与短签分轨。仅派生版可烧录。
 
 每次返修保留已批准原件与旧版本。工作节点仅运行核验后的程序和清单，不自动加载工程代码。技术样件只能输出测试状态，禁用网络、定制程序及正式审批。正式输入与人工回查记录须由核验人在工程外登记，见[核验记录](references/orchestration-and-audit.md)。在同一台工作节点上按负载串行或最多两个互不重叠的 Blender 进程执行，内置命令采用单进程。公共规约、人工选型、阶段确认与跨厂商盲审继续有效。
+
+### 仅升级后新立项的完整制作
+
+按[新片制作补充流程](references/video-production/reel.md)在原节点运行 [reel.py](references/video-production/scripts/reel.py)。在制、冻结、续作、旧片补做及单项任务沿旧流程，不迁移、不补审。
+- 立项 find 同类案例、实耗、可复用视听素材及获准反馈。Step 1.5 写情绪、三个记忆点、开场、高潮与留白。批量前用代表镜定调。用全貌、材质和结构揭示。动作只走原 Blender 物理运动，frames 不生成文物。
+- 用本片参数和分镜，草案期有配乐才按需 timing，只调自由窗。mix 预演核对事件与口播避让。Step 3 将代表镜 tone、timeline.json 对应的全片 board、原 8–12 张关键帧、代表性动作及连续预演一起送原盲审和用户确认，过后才批渲。
+- 原适用节点按已批分工 freeze 同版，工程和审美各自独立，经理 check 合并意见，执行返修。保留原跨厂商选型审批、预算、独立终审和用户确认，不增加用户审看。Step 6 在原主题、优设标题黑和系列题签下用 covers 重排 3:4、4:3、16:9，实看缩略图，不扩大发布范围。收尾 archive 并 find 回查。沿用原三维缓存、无声路线或核准配乐，禁止为卡拍改构件运动或套用他片授权。
 
 ### 制作时按阶段查阅
 
 用户当前指令优先于 Skill。原初始化命令同时建立[本片设计参数](references/video-production/design-tokens.md)、`render-manifest.json`、`DECISIONS.md`、`HANDOFF.md`，已存在的文件保留。只做咨询、考证或文案时无需初始化。Step 1–3 将组件编号、父子装配关系和枢轴从考据带入建模，按轨迹和复位误差验收。Step 4 按仿真缓存与相机连续性判断能否补帧。
 
-**可选 GSAP 动效 1.0**　Step 3 在 timeline.json 的目标镜加 motion。构件特征逐帧投影到 anchors 并填 part，用编号图核对遮挡，批渲与预演共用，照旧送审连续三维运动。将 S 指向本技能目录，在片内运行 `python3 -B "$S/scripts/motion.py" assets/move.json`，见[七项动效、适用边界和复验命令](references/video-production/motion.md)。未选镜头不填该字段。
+**可选 GSAP 动效 1.0**　Step 3 在 timeline.json 的目标镜加 motion。构件特征逐帧投影到 anchors 并填 part，用编号图核对遮挡，批渲与预演共用，照旧送审连续三维运动。将 S 指向本技能目录，在片内运行 `python3 -B "$S/scripts/motion.py assets/move.json`，见[七项动效、适用边界和复验命令](references/video-production/motion.md)。未选镜头不填该字段。
 
 按需查[公共规范](references/video-production/README.md)。分镜或获批派发时补齐[任务书](references/video-production/shot-contract.md)，跨机装配前[冻结输入](references/video-production/reproducibility.md)，分段与续渲前[检查清单](references/video-production/render-manifest.md)，送审时[分级复检](references/video-production/review-protocol.md)，切换阶段或中断时[记录决定与恢复点](references/video-production/handoff.md)。沿用本流程的预算、审批和审核分工。
 
@@ -67,11 +74,12 @@ description: 为历史文物、古代机械、古建筑构造和现代工业产�
 | **Step 3 观看路径、关键帧与动态预演** | [references/step3-continuous-stage-and-qc.md](./references/step3-continuous-stage-and-qc.md) | — |
 | *└─ 按需：配置了 `REMOTE_COMPUTE_SSH` 远端节点* | [references/opt-remote-compute.md](./references/opt-remote-compute.md) | — |
 | **Step 4–5 分段批渲、Pixabay BGM 与无损总装** | [references/step4-5-render-bgm-and-master.md](./references/step4-5-render-bgm-and-master.md) | [scripts/qc_video_master.py](./scripts/qc_video_master.py) |
-| **Step 6（可选）三层标题、`3:4` 封面与发布文案** | [references/step6-cover-and-publish.md](./references/step6-cover-and-publish.md) | [scripts/check_subtitles_and_copy.py](./scripts/check_subtitles_and_copy.py) |
+| **Step 6 三层标题、`3:4` 封面与发布文案** | [references/step6-cover-and-publish.md](./references/step6-cover-and-publish.md) | [scripts/check_subtitles_and_copy.py](./scripts/check_subtitles_and_copy.py) |
+| **Step 7 视频号和小红书草稿箱** | [双平台视频草稿](references/video-production/platform-drafts.md) | 本机 `$ego-browser` |
 
 ---
 
-## 标准状态机与阶段门禁（Phase 0 + Step 1–6）
+## 标准状态机与阶段门禁（Phase 0 + Step 1–7）
 
 ### Phase 0：立项、分流与目录初始化
 1. 从用户要求和已有资料提取目标、对象类型、实物状态、声音、短签和项目短名。明确的决定直接沿用。初始化文件中的默认舞台只作候选。
@@ -107,9 +115,13 @@ description: 为历史文物、古代机械、古建筑构造和现代工业产�
 - 逐段对照策划和实际出镜表，核验首屏、关键动作、互动所指的可见细节、答案及收尾。未出现的内容不得计入交付或标题。
 - 两种交付方式均传 `--chunks-dir`，无声版加 `--silent-master`。跑通 [scripts/qc_video_master.py](./scripts/qc_video_master.py) 全项音视频机检并抽查全部跨段紧邻帧（零黑帧零跳闪），仅在已授权范围内清理本次临时帧与预检图，保留审核证据、定稿分段 MP4 和 3D 脚本。
 
-### Step 6（可选）：三层标题、`3:4` 封面与发布文案包（读 `step6-cover-and-publish.md`）
-- 仅当用户要求产出发布素材时进入：先拍板三层互补标题并跑 [scripts/check_subtitles_and_copy.py](./scripts/check_subtitles_and_copy.py) 验字数与禁词 → 确认 `A–H` 封面风格出 `3:4` 封面（主标统一使用本机优设标题黑 `YouSheBiaoTiHei`，保留 `*-raw.png`）→ 交付完整发布包。
+### Step 6：三层标题、`3:4` 封面与发布文案包（读 `step6-cover-and-publish.md`）
+- 完整制作默认进入，单项交付按约定范围执行。先拍板三层互补标题并跑 [scripts/check_subtitles_and_copy.py](./scripts/check_subtitles_and_copy.py) 验字数与禁词 → 确认 `A–H` 封面风格出 `3:4` 封面（主标统一使用本机优设标题黑 `YouSheBiaoTiHei`，保留 `*-raw.png`）→ 交付完整发布包。
 - 需要发布文案时分平台附置顶评论草稿，不自动发送。有真实反馈或单独复盘时，按[互动指南第 5 节](references/audience-memory.md)筛选下期线索，回到 Step 1 核实。
+
+### Step 7 视频号和小红书草稿箱
+
+本版成片通过 `review` 和 `approve`，达到 `approved` 且 Step 6 成品封面与发布稿核准后，按[双平台视频草稿](references/video-production/platform-drafts.md)调用本机 `$ego-browser`，新建工作区，登录并核对两个账号，分别保存草稿并回读。禁止公开或定时发布。仅用获批交付版与配套文案，保留出处和推定说明。技术样件、待审母版不得上传。`deliver` 仍只登记真实交付回执。
 
 ---
 

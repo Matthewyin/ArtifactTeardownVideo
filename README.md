@@ -8,6 +8,8 @@
 
 [可选离线动效 1.0](skills/artifact-teardown-video/references/video-production/motion.md) 支持多轨定时、路径运动、轮廓渐绘、局部聚焦、跟随标注、遮罩与逐帧缓存。制备端需自备 GSAP 3.15.0 和两项插件，设置 `GSAP_DIST` 并指定或自动查找 Chrome。无动效项目与冻结后的合成端无需浏览器和 GSAP。
 
+[新片制作补充流程](skills/artifact-teardown-video/references/video-production/reel.md)包含案例对照、代表镜定调、分镜板与动态预演、检索复盘、同版双审核对、节拍建议、资产复用、混音与无声预演、首尾帧输入规划及多画幅封面。仅供新立项完整制作。首尾帧、真实服务和双审派发均未联调。
+
 ## 安装
 
 ```bash
