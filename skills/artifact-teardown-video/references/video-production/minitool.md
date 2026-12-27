@@ -44,7 +44,7 @@
 2. **离线构建与静态审计**
    - 锁定 Three.js r152–r162（仅 3D 模板需要，保留 WebGL1 回退），构建输出 ES2017 / Chrome 61 兼容经典 IIFE 脚本 `app.js`，零 `fetch`/XHR、零内联 `<script>`、零行内 `onclick=`、零 WASM。
    - 3D 作品强制实现：按需重绘（静止/切后台停 `rAF`，回前台重置 `delta`）、`DPR ≤ 1.5` 且像素 ≤ 200 万、`webglcontextlost` 有限次恢复与静态图鉴兜底。
-   - 通过 `shared/xhs-bridge.js` 接入安全区避让（`getWindowInfo`，右上角完整避让小红书宿主胶囊）、轻触振动（`vibrateShort`）、防熄屏（`setKeepScreenOn`）、保存相册（`writeTempFile` + `saveImageToPhotosAlbum`）、拉起图文发布页预填证书海报（`postNote`，无需额外隐私权限勾选）及原生分享（`share`，按官方 `9.53+` 门禁降级）；默认零云端排行榜与零额外用户隐私权限（不索取头像昵称），沙盒/浏览器环境下优雅降级。
+   - 通过 `shared/xhs-bridge.js` 接入安全区避让（`getWindowInfo`，右上角完整避让小红书宿主胶囊）、轻触振动（`vibrateShort`）、防熄屏（`setKeepScreenOn`）、保存相册（`writeTempFile` + `saveImageToPhotosAlbum`）、拉起图文发布页预填证书海报（`postNote`，无需额外隐私权限勾选）及原生分享（`share`，按官方 `9.53+` 门禁降级）；可选接入官方赞赏/关闭挽留（`rewardAuthor` / `setCloseRetentionEnabled`，`9.53.3+` 门禁）与通关排行榜（`submitScore` / `getRankList` / `getMyRank`，`9.51+` 门禁，遇 `1005/1006` 自动隐藏、`2002` 退避重试），低版本自动隐藏入口，沙盒/浏览器环境下优雅降级。
    - 若在受控 iframe 沙盒中预览含 WebGL 贴图的构建产物，宿主须仅对只读 `GET /sandbox/` 路由放行 `Origin: null` 匿名 CORS（返回 `Access-Control-Allow-Origin: *`、`Cache-Control: no-cache`、`Vary: Origin`），其余 `/api/*` 等路由维持拒绝（`403`）。
    - 打包全新 ZIP（`index.html` 在根、排除 `.DS_Store` 和 `.map`），运行 `node $XHS_MINITOOLS_ROOT/shared/audit-zip.mjs <distDir> <zipPath>` 核验 **0 错误**（硬门禁 ZIP ≤ 10 MiB / 解压 ≤ 30 MiB / 条目 ≤ 2000，性能目标优先压进 **≤ 2 MiB**）。
 3. **本机竖屏实帧冒烟**
