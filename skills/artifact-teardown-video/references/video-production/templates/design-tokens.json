@@ -126,19 +126,110 @@
       "fps": 24
     },
     "safe": {
-      "subject": null,
-      "subtitle": null
+      "topClear": [0, 36],
+      "header": [40, 96],
+      "leftTag": [56, 760],
+      "watermark": [1420, 44, 1864, 96],
+      "subject": [64, 108, 1856, 924],
+      "subtitle": [936, 1016],
+      "bottomClear": [1024, 1080],
+      "subtitleEndExclusive": true
     },
     "subtitle": {
       "font": null,
-      "size": null,
-      "hanPerSecondMax": 12
+      "size": 36,
+      "hanPerSecondMax": 12,
+      "minSize": 32,
+      "xBounds": [96, 1824],
+      "dualBaseline": "alphabetic"
     },
-    "contrastMin": null,
+    "contrastMin": 4.5,
     "colors": {},
     "motion": {
       "easing": {},
       "durationsFrames": {}
+    }
+  },
+  "scenic-16x9": {
+    "canvas": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30
+    },
+    "safe": {
+      "topClear": [0, 36],
+      "header": [40, 96],
+      "leftTag": [56, 760],
+      "watermark": [1420, 44, 1864, 96],
+      "subject": [64, 108, 1856, 924],
+      "subtitle": [936, 1016],
+      "bottomClear": [1024, 1080]
+    },
+    "subtitle": {
+      "font": "NotoSansSC-Bold",
+      "size": 42,
+      "minSize": 36,
+      "maxWidth": 1680,
+      "center": [960, 976],
+      "outlinePx": 2,
+      "maxChars": 26,
+      "minSeconds": 0.9
+    },
+    "colors": {
+      "background": null,
+      "subtitle": null,
+      "outline": null
+    },
+    "motion": {
+      "easing": {},
+      "durationsFrames": {}
+    },
+    "map": {
+      "labelMinPx": 26,
+      "zoomEasing": "smoothstep"
+    }
+  },
+  "artifact-16x9": {
+    "canvas": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30
+    },
+    "safe": {
+      "topClear": [0, 36],
+      "header": [40, 96],
+      "leftTag": [56, 760],
+      "watermark": [1420, 44, 1864, 96],
+      "subject": [64, 108, 1856, 924],
+      "subtitle": [936, 1016],
+      "bottomClear": [1024, 1080]
+    },
+    "subtitle": {
+      "font": "NotoSansSC-Bold",
+      "size": 42,
+      "minSize": 36,
+      "maxWidth": 1680,
+      "center": [960, 976],
+      "outlinePx": 2,
+      "maxChars": 26,
+      "minSeconds": 0.9
+    },
+    "colors": {
+      "background": null,
+      "subtitle": null,
+      "outline": null,
+      "annotation": null
+    },
+    "motion": {
+      "easing": {},
+      "durationsFrames": {
+        "handoffRange": [24, 30]
+      }
+    },
+    "labels": {
+      "header": 34,
+      "component": 32,
+      "ruler": 30
     }
   }
 }

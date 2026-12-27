@@ -38,7 +38,7 @@ def main() -> int:
     parser.add_argument(
         "--slug",
         required=True,
-        help="英文/拼音短名，仅含小写字母、数字和连字符（如 changxin-palace-lamp）",
+        help="英文/拼音短名，仅含小写字母、数字和连字符（如 bronze-lamp）",
     )
     parser.add_argument(
         "--type",
@@ -52,11 +52,12 @@ def main() -> int:
         default=".",
         help="工作区根目录（默认当前目录）",
     )
+    parser.add_argument("--aspect",choices=("dual","9:16","16:9"),help="新片默认双机位，续作保留既有画幅")
     args = parser.parse_args()
 
     if not SLUG_PATTERN.fullmatch(args.slug):
         print(
-            f"[FAIL] 非法项目短名 {args.slug!r}：仅允许小写字母、数字与连字符（如 changxin-palace-lamp）",
+            f"[FAIL] 非法项目短名 {args.slug!r}：仅允许小写字母、数字与连字符（如 bronze-lamp）",
             file=sys.stderr,
         )
         return 1
@@ -114,11 +115,18 @@ def main() -> int:
             )
         created_plan = True
 
-    result = subprocess.run([sys.executable, str(helper), "init", str(proj), "--profile", "artifact"])
+    previous = proj/"teardown.json"
+    aspect = args.aspect or ("dual" if created_plan else "9:16")
+    if previous.exists():
+        aspect = json.loads(previous.read_text()).get("aspect","9:16")
+        if args.aspect and args.aspect != aspect:
+            parser.error("已有工程画幅不同，请另建版本")
+    profile = "artifact-16x9" if aspect=="16:9" else "artifact"
+    result = subprocess.run([sys.executable, str(helper), "init", str(proj), "--profile", profile])
     if result.returncode:
         return result.returncode
     defaults = {
-        "teardown.json": dict(slug=args.slug, subject=args.subject_type, audio="silent", subtitles="external", stage="diagonal", brand={}),
+        "teardown.json": dict(slug=args.slug, aspect=aspect, subject=args.subject_type, audio="silent", subtitles="external", stage="diagonal", brand={}),
         "components.json": dict(unit="m", parts=[]),
         "timeline.json": dict(mode="continuous", shots=[], captions=[]),
     }

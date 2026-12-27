@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-VERSION = "2.1.3"
+VERSION = "2.2.0"
 SCRIPTS = Path(__file__).resolve().parents[1]
 PUBLIC = SCRIPTS.parent / "references/video-production"
 if not PUBLIC.is_dir():

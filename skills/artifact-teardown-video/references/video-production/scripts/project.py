@@ -25,6 +25,7 @@ def sha(path):
 
 
 def palette(project, profile):
+    profile = profile.removesuffix("-16x9")
     if profile not in PLANS:
         return {}
     plan = project / "research" / PLANS[profile]
@@ -143,7 +144,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("init", "check"))
     parser.add_argument("project", type=Path)
-    parser.add_argument("--profile", choices=(*PLANS, "cooking-16x9", "cooking-9x16"))
+    parser.add_argument("--profile", choices=tuple(read(TEMPLATES / "design-tokens.json")))
     parser.add_argument("--changed", action="append", default=[], help="额外指定受影响的输入 ID，可重复")
     args = parser.parse_args()
     project = args.project.expanduser().resolve()

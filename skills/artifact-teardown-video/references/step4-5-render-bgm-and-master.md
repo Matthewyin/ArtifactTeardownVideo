@@ -40,7 +40,7 @@
 
 1. **左闭右开整数帧网格**：
    - 按叙事章节切分为 `Chunk 01..0N`（每段 `[f_start, f_end)`，`sum(f_end - f_start) == N`），脚本原生支持 `--chunk C0k --start-idx A --end-idx B --no-encode` 与 `--encode-only`；
-   - **编码锁死同一规格**：`1080×1920`、`30/1` 严格 CFR、`libx264 -profile:v high -level:v 4.2 -pix_fmt yuv420p -crf 17 -preset medium -g 30 -keyint_min 30 -sc_threshold 0 -color_range tv -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -movflags +faststart`，保证段首第 `0` 帧强制 IDR 关键帧，为 Step 5 `-c:v copy` 无损拼接打牢基础。
+   - **每机位锁死同一规格**：`1080×1920` 或 `1920×1080`、`30/1` 严格 CFR、`libx264 -profile:v high -level:v 4.2 -pix_fmt yuv420p -crf 17 -preset medium -g 30 -keyint_min 30 -sc_threshold 0 -color_range tv -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -movflags +faststart`，保证段首第 `0` 帧强制 IDR 关键帧，为 Step 5 `-c:v copy` 无损拼接打牢基础。
    - 在[渲染清单](video-production/render-manifest.md)绑定组件、驱动、相机、灯光、材质及模拟缓存记录。运行 `project.py check` 核对变化。流体、烟雾或粒子按求解顺序烘焙，登记起始帧、预滚、种子、解算设置、检查点、缓存摘要及覆盖范围。只有缓存可按帧读取或可独立求值的区间才拆分并发。
 2. **双进程并发与重负载段加权切分**：
    - 远端 GPU 严格遵循 `≤ 2` 并发 Blender 进程（详见 [opt-remote-compute.md](./opt-remote-compute.md)）；
@@ -87,7 +87,7 @@
 - 与无损视频流 `-c:v copy -c:a copy` 合流输出 `projects/<slug>/<slug>-成片-vN.mp4`。
 
 ### 4. 全项机检、跨段接缝抽帧与收尾清理
-- 运行终检脚本确认 `technical_pass`。下例为有声版，完全无声的母版追加 `--silent-master`，有水印版再传 `--watermark-video <路径>`。`--chunk-only` 只验独立分段，不能代替母版终检。
+- 运行终检脚本确认 `technical_pass`。下例为有声版，完全无声的母版追加 `--silent-master`，新片每幅传 `--watermark-video <路径>`。`--chunk-only` 只验独立分段，不能代替母版终检。
   ```bash
   python3 <skill-dir>/scripts/qc_video_master.py \
     --video projects/<slug>/<slug>-成片-vN.mp4 \
@@ -106,3 +106,5 @@
 按 [工程字段](engine.md) 操作。下文旧版手工命令的分段命名在总装目录下继续使用。三维联合光影和主视图编号来自同一帧，逐帧检查 PNG、NumPy 编号阵列、输入身份和双方摘要。三维层与短签合成层分开，镜头局部改动只重算对应分镜；公共几何变化保守重算共享场景。字幕、选曲、水印不参与三维帧缓存。画面缓存保留在节点。交付目录以新版本单独保存分段副本，任何失败均保留前版和本次诊断资料。
 
 每镜可用 motifs 列出该镜实际保留的纹饰，未指定时保留全部。镜头规格包含 Blender 二进制摘要、版本、CPU 设备与采样设置。编码段另绑 FFmpeg 版本与参数。生产默认 lighting_layers=true，保留 48 采样浮点多层 EXR，每帧预留至少 350 MiB。测试样件可显式开启。光影层以真实遮挡后的对象编号拆分，保存直接和间接漫射、反射、透射、自发光及降噪残差。grading 下用构件 ID 指定 exposure、saturation，或用 light 下的 diffuse_direct、diffuse_indirect、glossy_direct、glossy_indirect、transmission_direct、transmission_indirect、emission 调整增益。保留原视图变换并按线性通道比例调整显示图。改灯位、遮挡、材质或几何必须重算受影响的三维镜头。
+
+横版终检传 `--aspect 16:9 --portrait <同镜竖母版> --watermark-video <横水印版> --watermark-frame <可见帧> --guard-frame <代表帧> --json-out <报告> --sweetspot-dir <抽帧目录>`，逐镜重复 --guard-frame。竖版用 --aspect 9:16。无声均加 --silent-master。公共 aspect_guard.check_wide 拒绝纯色、黑框、镜像、模糊侧翼和对照拉伸。横版分段、字幕派生版与终检均须提供同镜竖版。只有 teardown.json 明确设为 `"aspect":"16:9"` 且无竖版的单横屏项目才可显式传 `--single-wide` 免对照，报告会标记未做拉伸比对。双机位打包前复核竖母版摘要、横母版与水印版每个代表帧的 `wide` 记录和 `stretch_checked`，缺失时重新机检。复核水印全程避让，报告绑定 watermark_video.file 与 sha256。

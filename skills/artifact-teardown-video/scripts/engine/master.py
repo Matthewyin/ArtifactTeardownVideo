@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 from .common import config, local, read, save, digest, key, need, approval, fixture, record, font, SCRIPTS, ff, FF, PROBE
 from .plan import frozen, MF
-from .render import verified, visual, review_inputs, frames, raw, label, subtitle, qc, ENCODE
+from .render import verified, visual, review_inputs, frames, raw, label, subtitle, qc, ENCODE, view, receipt, size, subtitle_box
 from .audio import premix, normalize
 
 def captions(cfg,folder,total):
@@ -77,20 +77,41 @@ def overlay(master,dest,layers):
         graph.append(f"[{src}][{i}:v]overlay=0:0:enable='{expr}'[v{i}]")
     ff(*args,"-filter_complex",";".join(graph),"-map",f"[v{len(layers)}]","-map","0:a?","-c:a","copy",*ENCODE,dest)
 
-def variants(cfg,folder,rows,n):
+def hide_ranges(brand,aspect,n):
+    ranges=brand.get("hide_"+aspect.replace(":","x"),brand.get("hide",[]))
+    first=0
+    for a,b in sorted(ranges):
+        need(type(a)==type(b)==int and 0<=a<b<=n,"水印避让帧越界")
+        if a<=first:first=max(first,b)
+    need(first<n,"水印不可全程隐藏")
+    return ranges,first
+
+
+def comparison(cfg,folder,aspect):
+    if aspect=="9:16":return []
+    if cfg.get("aspect")=="16:9":return ["--single-wide"]
+    return ["--portrait",folder.parent/"9x16/clean.mp4"]
+
+
+def variants(cfg,folder,rows,n,design=None):
     brand=cfg["brand"]
-    design=read("design-tokens.json")
+    design=design or read("design-tokens.json")
+    aspect="16:9" if design["profile"]=="artifact-16x9" else "9:16"
     col=design["colors"]
     clean=folder/"clean.mp4"
     mode=cfg["subtitles"]
     wm=None
+    if cfg.get("aspect")=="dual":
+        need(brand.get("watermark","").strip(),"双机位交付须填写已核准的品牌水印")
     if brand.get("watermark"):
-        im=Image.new("RGBA",(1080,1920))
+        ranges,_=hide_ranges(brand,aspect,n)
+        im=Image.new("RGBA",size(design))
         face=font(brand.get("brush","LxgwWenKai-Regular.ttf"),brand.get("watermark_size",33))
-        label(im,(1037,234),brand["watermark"],face,design["safe"]["watermark"],col["subtitle"]+"AC",col["outline"]+"70",1,"rm")
+        _,a,r,b=design["safe"]["watermark"]
+        label(im,(r-3,(a+b)//2),brand["watermark"],face,design["safe"]["watermark"],col["subtitle"]+"AC",col["outline"]+"70",1,"rm")
         im.save(folder/"watermark.png")
-        enable="*".join(f"not(between(n,{int(a)},{int(b)-1}))" for a,b in brand.get("hide",[])) or "1"
-        wm=folder/"watermark.mp4"
+        enable="*".join(f"not(between(n,{int(a)},{int(b)-1}))" for a,b in ranges) or "1"
+        wm=folder/(cfg["slug"]+"-"+aspect.replace(":","x")+"-水印版.mp4" if cfg.get("aspect") in ("dual","16:9") else "watermark.mp4")
         overlay(clean,wm,[(folder/"watermark.png",enable)])
         save(folder/"brand.json",dict(brand=brand,font=digest(face.path),clean=digest(clean),mask=digest(folder/"watermark.png")))
     if mode=="switch":
@@ -102,14 +123,14 @@ def variants(cfg,folder,rows,n):
         out=folder/"burn.mp4"
         layers=[]
         for i,r in enumerate(rows):
-            im=Image.new("RGBA",(1080,1920))
-            subtitle(im,r["text"],cfg,col)
+            im=Image.new("RGBA",size(design))
+            subtitle(im,r["text"],cfg,col,design)
             path=folder/f"text-{i}.png"
             im.save(path)
             layers.append((path,f"gte(t,{r['start']})*lt(t,{r['end']})"))
         overlay(clean,out,layers)
     if mode in ("burn","switch"):
-        qc(out,n,*(["--silent-master"] if cfg["audio"]=="silent" else []))
+        qc(out,n,"--aspect",aspect,*comparison(cfg,folder,aspect),*(["--silent-master"] if cfg["audio"]=="silent" else []))
     return wm
 
 def evidence(mf,folder):
@@ -139,7 +160,8 @@ def evidence(mf,folder):
     need(best.keys()==required.keys(),f"主视图缺少 {required.keys()-best.keys()}")
     targets={(name,sid,r[1]["f"]) for (name,sid),r in best.items()}|priority
     rows=[]
-    background=read("design-tokens.json")["colors"]["background"]
+    design=mf.get("design") or read("design-tokens.json")
+    background=design["colors"]["background"]
     with (folder/"构件出镜.csv").open("w") as handle:
         writer=csv.writer(handle)
         writer.writerow(["构件","对象","镜号","帧","编号","像素","框","解码差","证据图","动作极值"])
@@ -153,9 +175,9 @@ def evidence(mf,folder):
             mask=ids==idx
             y,x=np.where(mask)
             count=len(x)
-            need(ids.shape==(1920,1080) and count>=1024 and np.ptp(x)>=15 and np.ptp(y)>=15,f"原生可见像素不足 {name} F{f} {count}")
+            need(ids.shape==size(design)[::-1] and count>=1024 and np.ptp(x)>=15 and np.ptp(y)>=15,f"原生可见像素不足 {name} F{f} {count}")
             pixels=np.asarray(Image.open(img).convert("RGB"))[mask].astype(float)
-            bg=Image.new("RGBA",(1080,1920),background)
+            bg=Image.new("RGBA",size(design),background)
             if config().get("grading"):
                 from .layers import split
                 rgba=split(frame,meta,ids,rgba,config()["grading"])
@@ -185,7 +207,7 @@ def audit_cuts(mf,folder,seq):
         for j in range(max(0,f-2),min(f+2,len(seq))):
             img=folder/f"cut-{j}.png"
             ff("-ss",f"{j/30:.8f}","-i",folder/"clean.mp4","-frames:v","1",img)
-            pic=np.asarray(Image.open(img).convert("L"))[280:1410,36:1044].astype(float)
+            pic=np.asarray(Image.open(img).crop(mf["design"]["safe"]["subject"]).convert("L")).astype(float)
             change=float(np.abs(pic-prev).mean()) if prev is not None else 0
             prev=pic
             state=read(seq[j]["prefix"]+".json")
@@ -196,7 +218,7 @@ def audit_cuts(mf,folder,seq):
                 j=row["frame"]
                 out=folder/f"caption-cut-{j}.png"
                 ff("-ss",f"{j/30:.8f}","-i",folder/"burn.mp4","-frames:v","1",out)
-                box=(42,1420,1038,1490)
+                box=subtitle_box(mf["design"])
                 a=np.asarray(Image.open(out).crop(box).convert("RGB")).astype(float)
                 b=np.asarray(Image.open(row["image"]["path"]).crop(box).convert("RGB")).astype(float)
                 ink=int((abs(a-b).mean(axis=2)>25).sum())
@@ -215,7 +237,7 @@ def audit_cuts(mf,folder,seq):
 
 def decision(mf,cfg,cmd):
     need(not fixture(cfg),"隔离样片无批准与交付状态")
-    review_inputs(mf)
+    for aspect in mf["views"]:review_inputs(view(mf,aspect))
     doc=verified(read(local("output/"+mf["version"]+"/snapshot.json")))
     need(mf["deliverables"] and mf["deliverables"][-1]==record(local("output/"+mf["version"]+"/snapshot.json")),"核准快照被替换")
     need(doc["state"]=="technical_pass" and doc["files"] and doc["inputs"]==key(mf["inputs"]) and doc["tools"]==mf["tools"],"换版后请重新送审")
@@ -241,15 +263,30 @@ def main(args):
     cfg=config()
     demo=fixture(cfg)
     if args.cmd!="master":return decision(mf,cfg,args.cmd)
-    review_inputs(mf)
-    chunks=verified(read(local("render/chunks.json")))
-    if not demo and cfg.get("review_chunks"):
-        for chunk in chunks["files"]:approval(chunk["id"],chunk)
-    need(chunks["inputs"]==visual(mf) and [x["signature"] for x in chunks["files"]]==[c["signature"] for c in mf["chunks"]],"分段过期或缺失")
     root=local("output/test" if demo else "output")
     v=int(mf["version"][1:])
     while (root/f"v{v}").exists() or list(Path(".").glob(f"*-v{v}*.mp4")):v+=1
     folder=root/f"v{v}"
+    for aspect in mf["views"]:
+        dest=folder/aspect.replace(":","x") if len(mf["views"])>1 else folder
+        assemble(view(mf,aspect),cfg,demo,dest)
+    need(frozen()==mf,"总装期间输入改变")
+    for aspect in mf["views"]:review_inputs(view(mf,aspect))
+    files=[record(p) for p in sorted(folder.rglob("*")) if p.is_file()]
+    save(folder/"snapshot.json",dict(inputs=key(mf["inputs"]),tools=mf["tools"],files=files,state="test" if demo else "technical_pass"))
+    if not demo:
+        mf.update(version=f"v{v}",state="technical_pass")
+        mf["deliverables"].append(record(folder/"snapshot.json"))
+        save(MF,mf)
+    print(folder)
+
+
+def assemble(mf,cfg,demo,folder):
+    review_inputs(mf)
+    chunks=verified(read(receipt(mf,"chunks")))
+    if not demo and cfg.get("review_chunks"):
+        for chunk in chunks["files"]:approval(chunk["id"]+("-16x9" if mf["aspect"]=="16:9" else ""),chunk)
+    need(chunks["inputs"]==visual(mf) and [x["signature"] for x in chunks["files"]]==[c["signature"] for c in mf["chunks"]],"分段过期或缺失")
     parts=folder/"chunks"
     parts.mkdir(parents=True)
     save(folder/"before.json",mf)
@@ -266,17 +303,18 @@ def main(args):
     audio=sound(cfg,folder,n,track)
     clean=folder/"clean.mp4"
     ff("-f","concat","-safe","0","-i",playlist,*audio,"-c:v","copy","-movie_timescale",90000,"-video_track_timescale",90000,"-movflags","+faststart",clean)
-    wm=variants(cfg,folder,rows,n)
+    wm=variants(cfg,folder,rows,n,mf["design"])
     extra=["--silent-master"] if not audio else ["--no-bgm","--manifest",folder/"timing.json"] if cfg["audio"]=="voice" else []
-    if wm:extra+=["--watermark-video",wm]
+    aspect=mf["aspect"]
+    extra+=["--aspect",aspect]
+    if wm:
+        _,first=hide_ranges(cfg["brand"],aspect,n)
+        extra+=["--watermark-video",wm,"--watermark-frame",str(first)]
+    if aspect=="16:9":
+        extra+=comparison(cfg,folder,aspect)
+        for s in read("timeline.json")["shots"]:
+            f=s.get("wide_frame",(s["start"]+s["end"])//2)
+            need(s["start"]<=f<s["end"],"横版代表帧越界")
+            extra+=["--guard-frame",str(f)]
     qc(clean,n,"--chunks-dir",parts,"--json-out",folder/"qc.json","--sweetspot-dir",folder/"qc",*extra)
     evidence(mf,folder)
-    need(frozen()==mf,"总装期间输入改变")
-    review_inputs(mf)
-    files=[record(p) for p in sorted(folder.rglob("*")) if p.is_file()]
-    save(folder/"snapshot.json",dict(inputs=key(mf["inputs"]),tools=mf["tools"],files=files,state="test" if demo else "technical_pass"))
-    if not demo:
-        mf.update(version=f"v{v}",state="technical_pass")
-        mf["deliverables"].append(record(folder/"snapshot.json"))
-        save(MF,mf)
-    print(folder)

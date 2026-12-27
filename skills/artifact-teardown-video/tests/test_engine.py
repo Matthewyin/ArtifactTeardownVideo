@@ -538,7 +538,7 @@ class Engine(unittest.TestCase):
         base=Path.cwd()
         root=base/key("lab")
         root.mkdir(mode=0o700)
-        token="offline"
+        token=key("offline")
         info=dict(credential_sha256=hashlib.sha256(token.encode()).hexdigest(),expires=4102444800,evidence="离线核对",points=30)
         trust=dict(tripo=dict(ledger_root=str(base),accounts={"lab":info},uid=os.geteuid()))
         Path("child").mkdir()

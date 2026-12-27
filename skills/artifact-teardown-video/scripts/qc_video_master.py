@@ -2,12 +2,12 @@
 """Step 4 & Step 5 视频客观机检与全宽甜区参考线抽帧脚本。
 
 自动校验：
-1. 1080x1920 分辨率、h264 yuv420p、30/1 严格 CFR、精确总帧数（及分段纯视频块 -an 与帧数之和）；
+1. 1080x1920 或 1920x1080 分辨率、h264 yuv420p、30/1 严格 CFR、精确总帧数（及分段纯视频块 -an 与帧数之和）；
 2. 有声成片 AAC 48000Hz 双声道、母版与水印版音频流 MD5 一致，--silent-master 检查两版均无音轨；
 3. 逐帧 PTS、限幅 BT.709、单帧黑场与无损拼接边界；
 4. EBU R128 整轨响度（-14.0 ± 0.5 LUFS）、真峰值（<= -1.0 dBTP）与动态范围 LRA（3.5–7.0 LU）；
 5. 可选 --no-bgm 模式下口播停顿气口底噪 <= -60.0 dBFS；
-6. 可选导出叠加全宽甜区（x:36..1044, y:280..1410）与水印区（x:645..1040, y:208..260）的审核抽帧图。
+6. 可选导出叠加对应画幅甜区与水印区的审核抽帧图。
 """
 
 from __future__ import annotations
@@ -22,7 +22,13 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
+from engine.common import PUBLIC
+sys.path.insert(0,str(PUBLIC/"scripts"))
+from project import sha
+
+PROFILES=json.loads((PUBLIC/"templates/design-tokens.json").read_text())
 W, H, FPS = 1080, 1920, 30
+SAFE=PROFILES["artifact"]["safe"]
 
 
 def resolve_bin(env_keys: tuple[str, ...], default_name: str) -> str:
@@ -120,6 +126,8 @@ def check_video_stream(label: str, path: Path, expect_audio: bool, errors: list[
     if color != dict(color_range="tv", color_space="bt709", color_primaries="bt709", color_transfer="bt709"):
         errors.append(f"{label}: 须为限幅 BT.709（范围/矩阵/原色/传递），实测 {color}")
 
+    if v.get("sample_aspect_ratio","1:1") not in ("1:1","N/A") or any(d.get("rotation") for d in v.get("side_data_list",[])):
+        errors.append(f"{label}: 不支持变形像素或旋转元数据")
     if (w, h) != (W, H):
         errors.append(f"{label}: 分辨率 {w}x{h} != {W}x{H}")
     if r_fps != "30/1" or avg_fps != "30/1":
@@ -167,14 +175,12 @@ def export_sweetspot_frames(video_path: Path, total_frames: int, out_dir: Path, 
     last = total_frames - 1
     indices = sorted({round(i * last / (count - 1)) for i in range(count)}
                      | {last // 2} | {f for f in seams if 0 <= f <= last})
-    vf = (
-        "drawbox=x=0:y=0:w=1080:h=200:color=red@0.22:t=fill,"
-        "drawbox=x=0:y=1500:w=1080:h=420:color=red@0.22:t=fill,"
-        "drawbox=x=0:y=1420:w=1080:h=70:color=cyan@0.18:t=fill,"
-        "drawbox=x=645:y=208:w=395:h=52:color=yellow@0.80:t=3,"
-        "drawbox=x=36:y=280:w=1008:h=1130:color=lime@0.80:t=4,"
-        "format=yuvj420p"
-    )
+    def box(rect, color, thickness="fill"):
+        x,y,r,b=rect
+        return f"drawbox=x={x}:y={y}:w={r-x}:h={b-y}:color={color}:t={thickness},"
+    vf = "".join(box([0,SAFE[k][0],W,SAFE[k][1]],color) for k,color in
+                 (("topClear","red@0.22"),("bottomClear","red@0.22"),("subtitle","cyan@0.18")))
+    vf += box(SAFE["watermark"],"yellow@0.80",3)+box(SAFE["subject"],"lime@0.80",4)+"format=yuvj420p"
     saved: list[str] = []
     for fi in indices:
         ts = fi / FPS
@@ -193,6 +199,19 @@ def export_sweetspot_frames(video_path: Path, total_frames: int, out_dir: Path, 
     return saved
 
 
+def single_wide_project():
+    from engine.common import local, read
+    config=local("teardown.json")
+    if not config.is_file() or read(config).get("aspect")!="16:9":
+        return False
+    manifest=local("render-manifest.json")
+    if manifest.exists():
+        mf=read(manifest)
+        if mf.get("profile")!="artifact-16x9" or "9:16" in mf.get("views",{}):
+            return False
+    return not (Path("9x16").exists() or any(Path("output").glob("**/9x16")))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Step 4 分段与 Step 5 成片客观机检 + 全宽甜区抽帧工具")
     parser.add_argument("--video", required=True, help="待检主视频（Step 4 chunk_0k_video.mp4 或 Step 5 母版 mp4）")
@@ -207,7 +226,16 @@ def main() -> int:
     parser.add_argument("--sweetspot-dir", help="输出叠加全宽甜区参考线的抽帧目录")
     parser.add_argument("--sample-frames", type=int, default=8, help="甜区抽帧数量（默认 8）")
     parser.add_argument("--json-out", help="输出机检指标 JSON 文件路径")
+    parser.add_argument("--aspect",choices=("9:16","16:9"),default="9:16")
+    parser.add_argument("--single-wide",action="store_true",help="仅限已明确立项且无竖版的单横屏项目")
+    parser.add_argument("--portrait",help="同镜竖屏母版，用于比对非等比拉伸")
+    parser.add_argument("--guard-frame",type=int,action="append",help="每镜代表帧，可重复")
+    parser.add_argument("--watermark-frame",type=int,help="水印可见帧")
     args = parser.parse_args()
+    global W,H,SAFE
+    design=PROFILES["artifact-16x9" if args.aspect=="16:9" else "artifact"]
+    W,H=design["canvas"]["width"],design["canvas"]["height"]
+    SAFE=design["safe"]
 
     if args.chunk_only and (args.watermark_video or args.chunks_dir):
         parser.error("单段机检不接受母版对比参数")
@@ -216,6 +244,17 @@ def main() -> int:
     errors: list[str] = []
     report: dict = {"mode": "chunk" if args.chunk_only else "silent-master" if args.silent_master else "master"}
 
+    report.update(aspect=args.aspect,safe=SAFE)
+    if args.single_wide and (W<H or args.portrait or not single_wide_project()):
+        errors.append("--single-wide 仅限无竖版且显式立项的单横屏项目")
+    if W>H and not args.single_wide and not args.portrait:
+        errors.append("横版机检必须传 --portrait 同镜竖版")
+    if errors:
+        if args.json_out:
+            Path(args.json_out).write_text(json.dumps(dict(report,passed=False,errors=errors,wide=[]),ensure_ascii=False))
+        print("[阻断] "+errors[0],file=sys.stderr)
+        return 1
+    wm_sha=sha(Path(args.watermark_video)) if args.watermark_video else None
     bounds = {}
     chunk_sum = None
     if args.chunks_dir:
@@ -258,11 +297,52 @@ def main() -> int:
 
     if args.watermark_video:
         wm_meta = check_video_stream("watermark_video", Path(args.watermark_video), expect_audio, errors, seams)
+        wm_meta["sha256"]=wm_sha
         report["watermark_video"] = wm_meta
         if wm_meta.get("nb_frames") != nb_main:
             errors.append(f"水印版帧数 {wm_meta.get('nb_frames')} != 母版帧数 {nb_main}")
         if main_meta.get("audio_md5") and wm_meta.get("audio_md5") != main_meta.get("audio_md5"):
             errors.append("水印版与无水印母版的音频流 MD5 不一致")
+
+    if nb_main and (args.watermark_video or W>H):
+        import aspect_guard
+        import numpy as np
+        # 公共工具以 ffmpeg 名称解码，节点非交互登录时沿用本次明确指定的工具目录。
+        if Path(FFMPEG).is_absolute():
+            os.environ["PATH"]=str(Path(FFMPEG).parent)+os.pathsep+os.environ.get("PATH","")
+        try:
+            if W>H:
+                report["wide"]=[]
+                report["single_wide"]=args.single_wide
+                report["guard_frames"]=sorted(set(args.guard_frame or [nb_main//2]))
+                if args.portrait:
+                    ref=Path(args.portrait)
+                    report["portrait_video"]=dict(file=str(ref),sha256=sha(ref))
+                for f in report["guard_frames"]:
+                    for target in filter(None,[args.video,args.watermark_video]):
+                        result=aspect_guard.check_wide(target,args.portrait,frame=f)
+                        checked=result["stretch"]=="已比对同镜竖帧"
+                        if result["passed"] is not True or not (args.single_wide or checked):
+                            raise ValueError("同镜竖帧拉伸比对未通过")
+                        report["wide"].append(dict(result,file=str(Path(target)),stretch_checked=checked))
+                if args.portrait and sha(ref)!=report["portrait_video"]["sha256"]:
+                    raise ValueError("机检期间竖版对照文件改变")
+            if args.watermark_video:
+                frames=[args.watermark_frame] if args.watermark_frame is not None else sorted({0,nb_main//2,nb_main-1})
+                for f in frames:
+                    clean,marked=[np.asarray(aspect_guard.frame_image(path,f),dtype="int16")
+                                  for path in (v_path,args.watermark_video)]
+                    delta=np.abs(clean-marked).mean(axis=2)
+                    x,y,r,b=SAFE["watermark"]
+                    ink=int((delta[y:b,x:r]>24).sum())
+                    delta[y:b,x:r]=0
+                    if delta.mean()>4:raise ValueError("水印版画面与母版不符")
+                    if ink>=40:
+                        report["watermark_frame"]=f
+                        break
+                else:errors.append("指定区域未检测到可见水印")
+        except (OSError,ValueError,subprocess.CalledProcessError) as exc:
+            errors.append(str(exc))
 
     if expect_audio and not errors:
         eb = run_cmd([FFMPEG, "-i", str(v_path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"]).stderr
@@ -322,6 +402,8 @@ def main() -> int:
         report["sweetspot_frames"] = export_sweetspot_frames(target_for_sheet, nb_main, Path(args.sweetspot_dir), args.sample_frames, seams)
         print(f"  已导出 {len(report['sweetspot_frames'])} 张全宽甜区参考线样帧至 {args.sweetspot_dir}")
 
+    if args.watermark_video and sha(Path(args.watermark_video))!=wm_sha:
+        errors.append("机检期间水印文件已被修改")
     report["passed"] = not errors
     report["errors"] = errors
     if args.json_out:

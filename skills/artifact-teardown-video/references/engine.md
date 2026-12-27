@@ -4,9 +4,15 @@
 
 ## 立项与冻结
 
-`teardown.json` 的 `slug` 对应目录，`subject` 取 `artifact/product`。`stage` 选 `diagonal` 对角参照、`orbit` 环绕特写、`section` 分层剖切或 `groups` 多总成。`brand.font` 为本片中文字体，默认 NotoSansSC-Bold。`brand.watermark` 非空才派生水印版，`brush`、`watermark_size` 控制字形和字号，`hide` 用若干 `[起帧,止帧)` 避开冲突。若需逐段审批设 `review_chunks=true`。配色一律取自公共设计参数，先改获批计划再同步设计文件。
+`teardown.json` 的 `slug` 对应目录，`subject` 取 `artifact/product`。`stage` 选 `diagonal` 对角参照、`orbit` 环绕特写、`section` 分层剖切或 `groups` 多总成。`brand.font` 为本片中文字体，默认 NotoSansSC-Bold。新双幅必填 `brand.watermark`，旧单幅保留选填，`brush`、`watermark_size` 控制字形和字号，`hide` 用若干 `[起帧,止帧)` 避开冲突。若需逐段审批设 `review_chunks=true`。配色一律取自公共设计参数，先改获批计划再同步设计文件。
 
 `assets/manifest.json` 的 `assets` 数组逐项填写 `path、sha256、credit.source、license_checked、privacy_checked`。原件保留在本机，节点只收授权副本。图片去元数据，使用 PNG/JPEG/WebP。导入文件不得含脚本、绝对路径或外链。仅允许独立静态 OBJ、自含无扩展 GLB、二进制 FBX 7100–7700、未压缩的 Blender 5.2 独立网格库。导入前解析引用，外链、脚本或未支持的块须先在可信环境移除，重新登记。只从 Blend 加载指定网格。纹饰图同时绑到具体位置的摘要。脚本从工程读取数据，只有 `custom` 填入完整 SHA-256 且命令显式传 `--trust 同一摘要` 时才调用 `custom.py` 的 `frame(scene,objects,f)`。此函数是受信任程序，需能逐帧独立求值；禁止直接运行陌生工程或其内嵌代码。
+
+### 双机位冻结与交接
+
+`teardown.json` 的 `aspect` 缺省沿用在制 9:16，新建默认 dual。主设计文件保持竖版，`plan` 从公共模板派生同配色横版，将两套值固化到 `render-manifest.json.views`。镜头可用 `wide_azimuth` 指定横机位角度，用 `wide_frame` 指定本镜有内容的代表帧，构件用 `wide_silhouette` 登记横机位对照轮廓。双幅动效每轨在 `wide` 内另给同类型的原生坐标，如 `"at":[540,800],"wide":{"at":[1300,520]}`。路径、轮廓和逐帧 anchors 也须分机位，按同一全局时间采样。
+
+`brand.hide_9x16`、`brand.hide_16x9` 分别覆盖通用 hide，例 `[[0,10],[95,107]]`。全程隐藏即阻断。预演清单为 `render/preview.json` 和 `render/preview-16x9.json`，范围分别为 `visual-stage` 和 `visual-stage-16x9`。单段审批横版同加 `-16x9`。同一轮盲审和用户确认覆盖两路材料，整版送审快照只在两路均通过后写入。旧片引擎摘要变更照常核对后 `plan --revise`，不改画幅，不复用过期审批。
 
 ## 构件与贴图
 

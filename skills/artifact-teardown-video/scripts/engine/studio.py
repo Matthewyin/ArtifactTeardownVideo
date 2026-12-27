@@ -26,8 +26,11 @@ scene.cycles.use_denoising=True
 scene.render.threads_mode="FIXED"
 scene.render.threads=5
 scene.render.film_transparent=True
-scene.render.resolution_x=1080
-scene.render.resolution_y=1920
+W,H=job["size"]
+wide=W>H
+scene.render.resolution_x=W
+scene.render.resolution_y=H
+scene.render.pixel_aspect_x=scene.render.pixel_aspect_y=1
 scene.render.resolution_percentage=100
 scene.render.fps=30
 scene.view_layers[0].use_pass_object_index=True
@@ -226,6 +229,11 @@ for p in parts:
     base[k]=obj.data
     obj.pass_index=indices[k]=len(indices)+1
     mini[k]=obj.copy()
+    if wide:
+        for slot in mini[k].material_slots:
+            material_copy=slot.material.copy()
+            slot.link="OBJECT"
+            slot.material=material_copy
     mini[k].name="mini-"+k
     mini[k].pass_index=10000+indices[k]
     scene.collection.objects.link(mini[k])
@@ -243,6 +251,7 @@ flame.data.energy=0
 bpy.ops.object.camera_add()
 cam=scene.camera=bpy.context.object
 cam.data.type="ORTHO"
+cam.data.sensor_fit="HORIZONTAL" if wide else "VERTICAL"
 cam.data.clip_start=.0001
 cam.data.clip_end=1000
 lights=[]
@@ -311,7 +320,7 @@ def collisions(phase,f,shot):
 
 def update(s,f):
     t=(f-s["start"])/max(1,s["end"]-s["start"]-1)
-    az=radians(s.get("azimuth",12))
+    az=radians(s.get("wide_azimuth",s.get("azimuth",12)) if wide else s.get("azimuth",12))
     tilt=radians(s.get("elevation",28))
     focus=None
     world={}
@@ -431,33 +440,44 @@ def update(s,f):
     right,up=rot@V((1,0,0)),rot@V((0,1,0))
     bounds=[rot.inverted()@(o.matrix_world@V(pt)-center) for o in objects.values() for pt in o.bound_box]
     extent=max(max(abs(v.x),abs(v.y)) for v in bounds)
-    scale=max(span*2.35,extent*4.7)
+    if wide:
+        # 正交相机按横向视宽投影，留出上下安全区和两侧展示空间。
+        scale=max(span*2.65,max(abs(v.x) for v in bounds)*4.8,max(abs(v.y) for v in bounds)*5.3)
+    else:
+        scale=max(span*2.35,extent*4.7)
     if job["stage"]=="section":
         for k,o in objects.items():
             o.location+=up*byid[k].get("layer_offset",0)*unit*sin(pi*t)**2
     if job["stage"]=="groups":
         for k,o in objects.items():
             o.location+=right*byid[k].get("group_offset",0)*unit*sin(pi*t)**2
+    framing=center
+    if wide:
+        # 主视图和完整参照在相机平面分列，两者共用原装配姿态。
+        side=focus[2] if focus else 1
+        if side=="auto":side=1 if right.dot(world[focus[0]].translation-center)>=0 else -1
+        if "mini_curve" in s:side=phase({"curve":s["mini_curve"]},t)
+        framing=center-right*side*scale*.25
     if focus:
         k,q,side=focus
         if side=="auto":side=1 if right.dot(world[k].translation-center)>=0 else -1
         o=objects[k]
         pivot=o.matrix_world@(V(byid[k].get("display_pivot",[0,0,0]))*unit)
-        target=center+right*side*scale*.09+up*scale*.12+direction*scale*.22
-        dst=pivot.lerp(target,q)+up*(.045*scale*sin(pi*q))
-        gain=1+q*(min(4,.30*scale/(V(byid[k]["size"]).length*unit))-1)
+        target=framing+right*side*scale*(.286 if wide else .09)+up*scale*(.052 if wide else .12)+direction*scale*.22
+        dst=pivot.lerp(target,q)+up*((.016 if wide else .045)*scale*sin(pi*q))
+        gain=1+q*(min(4,(.265 if wide else .30)*scale/(V(byid[k]["size"]).length*unit))-1)
         o.matrix_world=M.Translation(dst)@M.Scale(gain,4)@M.Translation(-pivot)@o.matrix_world
     if focus or job["stage"] in ("groups","section"):
         bpy.context.view_layer.update()
         collisions("展示",f,s)
     for k,m in mini.items():
-        m.hide_render=(not focus or focus[1]<.001) and "mini_curve" not in s or byid[k]["role"]=="display"
+        m.hide_render=not wide and (not focus or focus[1]<.001) and "mini_curve" not in s or byid[k]["role"]=="display"
         if not m.hide_render:
             q,side=focus[1:] if focus else (1,1)
             if "mini_curve" in s:side=phase({"curve":s["mini_curve"]},t)
             if side=="auto":side=1 if right.dot(world[focus[0]].translation-center)>=0 else -1
-            pos=center-right*side*scale*.167-up*scale*(.188+.014*(1-side*side))
-            m.matrix_world=M.Translation(pos)@M.Scale(scale*.125/span,4)@M.Translation(-center)@rest[k]
+            pos=framing-right*side*scale*(.337 if wide else .167)-up*scale*(.123 if wide else .188+.014*(1-side*side))
+            m.matrix_world=M.Translation(pos)@M.Scale(scale*(.15 if wide else .125)/span,4)@M.Translation(-center)@rest[k]
     for name,(d,k,mat) in decals.items():
         d.matrix_world=objects[k].matrix_world@mat
         if d.data!=decal_base[name]:
@@ -478,7 +498,7 @@ def update(s,f):
             bm.free()
     flame.data.energy=light*1.2
     cam.data.ortho_scale=scale
-    cam.location=center+direction*(span*5)+up*(-.055*scale)
+    cam.location=framing+direction*(span*5)+up*((-.0125 if wide else -.055)*scale)
     cam.rotation_euler=rot.to_euler()
     for l in lights:
         l.rotation_euler=(center-l.location).to_track_quat('-Z','Y').to_euler()
@@ -504,6 +524,7 @@ def index_pass(path):
         assert attrs[b"compression"]==b"\0"
         _,_,x,y=struct.unpack("<4i",attrs[b"dataWindow"])
         w,h=x+1,y+1
+        if (w,h)!=(W,H):raise ValueError("编号层画幅不符")
         channels=attrs[b"channels"]
         offset=0
         while channels[0]:
@@ -531,7 +552,7 @@ for frame in job["frames"]:
             update(shot,f-1+step/shot.get("substeps",2))
     meta=update(shot,f)
     scene.cycles.samples=job["samples"] if f not in job.get("quality",[]) else 48
-    meta.update(device=scene.cycles.device,samples=scene.cycles.samples,blender=bpy.app.version_string,width=1080,height=1920)
+    meta.update(device=scene.cycles.device,samples=scene.cycles.samples,blender=bpy.app.version_string,width=W,height=H)
     setting=scene.render.image_settings
     setting.media_type="MULTI_LAYER_IMAGE"
     setting.file_format="OPEN_EXR_MULTILAYER"

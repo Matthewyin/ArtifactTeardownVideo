@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image
 from .common import digest,key,save,read,local,need
 
-def lighting(path):
+def lighting(path, size=None):
     # 仅接受本引擎输出的单视图、无压缩、逐行浮点 EXR。
     import struct
     with local(path).open("rb") as f:
@@ -21,7 +21,10 @@ def lighting(path):
         while k:=name():
             name()
             attrs[k]=f.read(struct.unpack("<I",f.read(4))[0])
-        need(attrs[b"compression"]==b"\0" and struct.unpack("<4i",attrs[b"dataWindow"])==(0,0,1079,1919),"EXR 尺寸或压缩错误")
+        x,y,r,b=struct.unpack("<4i",attrs[b"dataWindow"])
+        W,H=r+1,b+1
+        need(attrs[b"compression"]==b"\0" and x==y==0 and (W,H) in ((1080,1920),(1920,1080))
+             and (size is None or (W,H)==tuple(size)),"EXR 尺寸或压缩错误")
         channels=attrs[b"channels"]
         order=[]
         while channels[0]:
@@ -29,14 +32,14 @@ def lighting(path):
             need(struct.unpack("<i",tail[:4])[0]==2,"需要32位光照层")
             order.append(channel.decode().split(".",1)[1])
             channels=tail[16:]
-        offsets=np.fromfile(f,dtype="<u8",count=1920)
-    stride=len(order)*1080*4+8
-    need(len(offsets)==1920 and np.all(np.diff(np.sort(offsets))==stride),"EXR 行地址不连续")
-    raw=np.memmap(path,dtype="u1",offset=int(offsets.min()),shape=(1920,stride),mode="r")
+        offsets=np.fromfile(f,dtype="<u8",count=H)
+    stride=len(order)*W*4+8
+    need(len(offsets)==H and np.all(np.diff(np.sort(offsets))==stride),"EXR 行地址不连续")
+    raw=np.memmap(path,dtype="u1",offset=int(offsets.min()),shape=(H,stride),mode="r")
     index=raw[:,:8].view("<i4")
-    need(np.all(index[:,1]==stride-8) and np.array_equal(np.sort(index[:,0]),np.arange(1920)),"EXR 行损坏")
+    need(np.all(index[:,1]==stride-8) and np.array_equal(np.sort(index[:,0]),np.arange(H)),"EXR 行损坏")
     rows=np.argsort(index[:,0])
-    values=raw[:,8:].view("<f4").reshape((1920,len(order),1080))
+    values=raw[:,8:].view("<f4").reshape((H,len(order),W))
     def rgb(label,y,x):
         return np.column_stack([values[rows[y],order.index(label+"."+c),x] for c in "RGB"])
     def sample(y,x):
@@ -78,7 +81,7 @@ def split(frame,meta,ids,rgba,grading):
         except (OSError,KeyError,ValueError,TypeError):
             channels={}
             if frame.get("passes"):
-                if not sample:sample=lighting(str(prefix)+".exr")
+                if not sample:sample=lighting(str(prefix)+".exr",rgba.size)
                 channels=sample(y,x)
             np.savez_compressed(path,**channels,x=x.astype("u2"),y=y.astype("u2"),light=lum.astype("u1"),chroma=rgb-lum[:,None],alpha=pixels[:,3])
             save(ticket,dict(signature=signature,sha256=digest(path)))

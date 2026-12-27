@@ -26,3 +26,7 @@ A–H 封面主标统一使用本机 `~/Library/Fonts/优设标题黑.ttf` 或 `
 运行 `python3 "$T" cover`。核对 `cover-image/风格-vN` 的原图字节副本、1200×1600 封面、300×400 缩略图、发布稿与送审摘要。逐字看手机缩略图，复查真实部件数、开口方向、纹饰和品牌。原图中的文字可能在缩小后不可读，优先使用无签原图。脚本核对登记摘要、主题证据、画幅、文本框和标题反差，视图真伪由人工对照原件。确认通过后按用户选配清单交付。完整制作在成片获批后继续 [Step 7](../SKILL.md#step-7-视频号和小红书草稿箱)，只存草稿。
 
 每张登记图的 view_evidence 含 view、image_sha256、source_frame、basis、caption（C 由模板标示，其余 1–18 字）。A 与 H 的 lighting 分别为 low-key、high-key。B 的 parts 至少三件。C 两张 object 和 camera 相同，age 依次 old、new。D 登记 object 与 cut 切面。E 指明 face、motif 和像素 box，按实际编号范围取局部。F 的 drawing 为 geometry，dimensions 列出实测尺寸。G 指明 carrier 和逐点投影 path，必须对照实际路径和出入口。title 仅核三层标题，cover 加风格字母的范围绑定完整发布稿、依据、推定、视图记录与图像字节。换稿、换图、变更依据均需重审。
+
+## 多端清单
+
+按[多端接口](video-production/matrix.md)执行 `teardown.py matrix`。有旁白以 tts/tts_script.json 登记的定稿路径和摘要作 voiceover，无旁白以核准阶段解说作 stages。将高清拆解图按段穿插，核对 `公众号长文/` 和发布稿 WECHAT_ARTICLE 区。xhs-cards 按全貌、拆件、机关剖视、观展看点排 6–12 张 1200×1600 图。youtube-pack 仅交 main-16x9，指向 `output/vN/16x9/<slug>-16x9-水印版.mp4` 与同目录 qc.json。章节按 30 fps 从 00:00 起，双语标题、简介及章节逐项审校，列馆藏、CC BY、配乐与 AI 合成声明。横封面与无字底图同尺寸，右下 [1740,980,1920,1080] 不叠字。三平台存稿按 [Step 7](../SKILL.md#step-7-三平台草稿箱) 执行。

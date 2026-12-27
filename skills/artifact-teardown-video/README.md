@@ -1,4 +1,4 @@
-# 实体拆解视频 2.1.3
+# 实体拆解视频 2.2.0
 
 [SKILL.md](SKILL.md) 管考据、制作顺序、预算、审核与停止条件。引擎只在单片目录内运行。主轴取自动作帧，旁白须装得下已确认的动作。工程素材与审批留在项目，定制代码只有获得本次显式信任后才能执行。
 
@@ -15,9 +15,11 @@ python3 "$T" init --slug bronze-lamp --type artifact
 cd projects/bronze-lamp
 ```
 
+新片默认双幅。在制单幅缺少 `aspect` 时仍走旧竖版。单项初始化加 `--aspect 9:16` 或 `--aspect 16:9`。先在 teardown.json 填核准的 brand.watermark。按[工程字段](references/engine.md)分别设计两路投影。完整制作需在本机准备[多端清单](references/video-production/matrix.md)，运行 `python3 -B "$T" matrix` 同出公众号长文、3:4 主题图文与 YouTube Studio 双语包。公众号 news 仅获准后另加 `--draft`。
+
 ## 从空目录跑技术小样
 
-在独立空目录使用 [prepare.py](examples/prepare.py)，可选 `lamp` 古灯、`gear` 工业齿轮、`jade` 单体玉琮四面八个几何定位记号、`groups` 外壳与电路板。程序自行构造全部输入。示意件没有历史考据效力，禁止作为生产素材或批准记录。样例使用 `td-demo-` 保留短名、`fixture=true`、画面常驻技术标识，三维层与编号层均为原生 1080×1920，普通测试帧 4 采样，第一镜中帧 48 采样。生产为原生 1080×1920、48 采样。样例只写 `output/test/vN`，禁止进入审核、批准与交付。更改短名不得挪用测试结果。
+在独立空目录使用 [prepare.py](examples/prepare.py)，可选 `lamp` 古灯、`gear` 工业齿轮、`jade` 单体玉琮四面八个几何定位记号、`groups` 外壳与电路板。程序自行构造全部输入。示意件没有历史考据效力，禁止作为生产素材或批准记录。样例使用 `td-demo-` 保留短名、`fixture=true`、画面常驻技术标识，三维层与编号层均为原生 1080×1920 和 1920×1080，普通测试帧 4 采样，第一镜中帧 48 采样。生产为原生 1080×1920 和 1920×1080、48 采样。样例只写 `output/test/vN`，禁止进入审核、批准与交付。更改短名不得挪用测试结果。
 
 ```sh
 python3 "$S/examples/prepare.py" lamp
@@ -40,8 +42,8 @@ python3 "$T" master
 1. 先按[回查规则](references/orchestration-and-audit.md)由独立管理员分别在本机和节点置备系统信任配置、只读核验镜像与记录摘要。TEARDOWN_REGISTRY 和 REMOTE_TEARDOWN_REGISTRY 只能选择已登记镜像。计费另需[账户和台账](references/step2-hybrid-3d-modeling.md)的独立置备，安装本包不会创建授权或改变系统权限。按[组件与动作格式](references/engine.md)录入三份 JSON 和证据，完成计划、实拍隐私检查、许可核验。项目目录须与 `slug` 相同。执行 `plan` 与 `check`。改版须 `plan --revise`，旧清单写入 `render/history`。公共检查器可直接用 `python3 "$S/references/video-production/scripts/project.py" check .`。公共检查器对原始时间轴报变化，新引擎比较逐镜规格决定哪些三维缓存可用。
 2. 选旁白时先审稿，再本机 `voice`，重做一条用 `voice --redo seg_02`。核对逐句 ASR、试听和 SRT，用户确认后再 `plan --revise`。其他声音模式不调用语音服务。
 3. [远端分册](references/opt-remote-compute.md)说明节点与同步要求。首次推送清单后，返修只推具体输入，远端 `plan --revise` 冻结节点版本。若旧清单不同，不重复推送覆盖。`preview` 一次一个 Blender，项目占写锁。另按[预演流程](references/step3-continuous-stage-and-qc.md)制作连续全片预演，与同角度实物对照、样张及风险片一起通过独审和用户确认后再 `render`，同一实现按顺序补缺帧，最多只用一个 Blender。定制项目在两个命令后都加 `--trust` 和已人工核对的程序摘要。
-4. `master` 仅生成待审件。干净母版 `output/vN/clean.mp4` 及 SRT、可选水印、烧录或切换版、分段、QC、证据图、出镜表和快照同目录。每次占用新版本目录，失败不更新有效清单。状态依次经 `review`、`approve`、`deliver`，须分别有独审、用户审批、实际交付回执。最后一条只登记已完成的交付，不发送、不发布。审批格式和范围见[审核分册](references/orchestration-and-audit.md)。
-5. 完整制作执行 `cover`，先按[封面分册](references/step6-cover-and-publish.md)确认三层标题和风格。成片获批、封面和文案定稿后，按 [Step 7](SKILL.md#step-7-视频号和小红书草稿箱) 在本机存双平台视频草稿并回读。交接时更新 `DECISIONS.md` 和 `HANDOFF.md`，记录授权、争议、未完成项、下一条命令和当前节点。
+4. `master` 仅生成待审件。双机位的 `output/vN/{9x16,16x9}/` 各有 clean.mp4、带画幅后缀的水印版、分段、QC、出镜证据与所选字幕，整版共用审批快照。旧单幅保留原路径。每次占用新版本目录，失败不更新有效清单。状态依次经 `review`、`approve`、`deliver`，须分别有独审、用户审批、实际交付回执。最后一条只登记已完成的交付，不发送、不发布。审批格式和范围见[审核分册](references/orchestration-and-audit.md)。
+5. 完整制作执行 `cover`，先按[封面分册](references/step6-cover-and-publish.md)确认三层标题和风格。成片获批、封面和文案定稿后，按 [Step 7](SKILL.md#step-7-三平台草稿箱) 在本机存三平台视频及小红书图文草稿并回读。交接时更新 `DECISIONS.md` 和 `HANDOFF.md`，记录授权、争议、未完成项、下一条命令和当前节点。
 
 ## 回归与边界
 

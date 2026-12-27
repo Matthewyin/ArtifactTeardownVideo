@@ -25,6 +25,7 @@ def prepare(name):
     subprocess.run([sys.executable,Path(__file__).resolve().parents[1]/"scripts/teardown.py","init","--slug",slug,"--type","product" if product else "artifact"],check=True)
     cfg=json.loads((path/"teardown.json").read_text())
     (path/"test-origin.json").write_text(json.dumps(dict(fixture_origin=name)))
+    cfg["brand"]["watermark"]="技术样片"
     cfg.update(fixture=True,fixture_origin=name,stage={"jade":"orbit","lamp":"diagonal","gear":"diagonal","groups":"groups"}[name])
     if name=="lamp":
         parts=[part("base","灯座",[120,120,18],9,"bronze",age=.82),
@@ -86,6 +87,7 @@ def prepare(name):
         shot=dict(id=f"S0{i+1}",start=end,end=end+duration,actions=actions,label=parts[-1]["id"],elevation=64 if name=="gear" else 25)
         if name=="gear":
             shot["mesh_contact"]=i==1
+            shot["wide_frame"]=shot["start"]+1
             shot["mini_curve"]=[[0,1],[.3,1],[.7,-1],[1,-1]] if i==0 else [[0,-1],[1,-1]]
         if name=="jade":
             shot["motifs"]=["M"+str(j+1) for j in (range(8) if not i else range(4))]

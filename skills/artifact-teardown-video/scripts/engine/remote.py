@@ -29,7 +29,7 @@ def music_source(path,project=Path("."), *, freeze=None):
     need(link.is_symlink() and not link.parent.is_symlink(),"只允许单曲直属链接")
     setting=env(["BGM_LIBRARY_ROOT"])["BGM_LIBRARY_ROOT"]
     workspace=project.resolve().parents[1]
-    roots=([Path(setting)] if setting else [])+[workspace/"bgm-library",Path.home()/"Coding/travel/bgm-library"]
+    roots=([Path(setting)] if setting else [])+[workspace/"bgm-library"]
     git=subprocess.run(["git","-C",workspace,"rev-parse","--path-format=absolute","--git-common-dir"],capture_output=True,text=True)
     if not git.returncode:
         roots.append(Path(git.stdout.strip()).parent/"bgm-library")
@@ -98,7 +98,7 @@ def allowed(name, pull=False, *, freeze=None):
          "文件名不允许传输")
     root = path.parts[0]
     if not pull and root=="tts":need(name in ("tts/tts_script.json","tts/manifest.json","tts/narration.wav","tts/narration.srt"),"禁止同步音色或句缓存")
-    if name not in NAMES and not re.fullmatch(r"reviews/(?:script|receipt-v[0-9]+|C[0-9]+|cuts|final-[\w-]+|visual-[\w-]+|samples-C[0-9]+|C[0-9]+|voice|music-[0-9]+)-(?:independent|user)\.(?:md|json)",name):
+    if name not in NAMES and not re.fullmatch(r"reviews/(?:script|receipt-v[0-9]+|C[0-9]+(?:-16x9)?|cuts|final-[\w-]+|visual-[\w-]+|samples-C[0-9]+|C[0-9]+|voice|music-[0-9]+)-(?:independent|user)\.(?:md|json)",name):
         need(root in TYPES and len(path.parts)>1 and path.suffix[1:].lower() in TYPES[root].split(), "路径不在白名单")
     if root=="tts" and not name.endswith(".json"):
         mf=read("tts/manifest.json")
@@ -121,7 +121,7 @@ def allowed(name, pull=False, *, freeze=None):
             if path.suffix.lower()==".json":
                 obj=json.loads(text)
                 text=json.dumps(obj,ensure_ascii=False)
-            need(not re.search(r"(?i)BEGIN .*PRIVATE KEY|sk-[A-Za-z0-9_-]{16,}|(?:secret|password|token|api.key|authorization|cookie|private.key|passphrase|credentials?)[\"']?\s*[:=]|://[^/\s]+@|[?&](?:token|key|signature)=|/Users/|/Volumes/",text), "内容疑含敏感配置")
+            need(not re.search(r"(?i)BEGIN .*PRIVATE KEY|sk-[A-Za-z0-9_-]{16,}|(?:secret|password|token|api.key|authorization|cookie|private.key|passphrase|credentials?)[\"']?\s*[:=]|://[^/\s]+@|[?&](?:token|key|signature)=|/(?:Users|Volumes)/",text), "内容疑含敏感配置")
         else:
             with path.open("rb") as stream:
                 head=stream.read(32)
@@ -172,13 +172,14 @@ def push_inputs(items,cfg):
             need((SCRIPTS/name).is_file(),"引擎文件缺失")
             dest="runtime/skills/teardown/scripts/"+name
             files[dest]=freeze(dest,SCRIPTS/name)
-        for name in ("scripts/project.py","scripts/motion_layer.py","scripts/motion_transfer.py","templates/design-tokens.json","templates/render-manifest.json"):
+        for name in ("scripts/project.py","scripts/aspect_guard.py","scripts/reel_media.py","scripts/motion_layer.py","scripts/motion_transfer.py","templates/design-tokens.json","templates/render-manifest.json"):
             dest="runtime/references/video-production/"+name
             files[dest]=freeze(dest,PUBLIC/name)
         if "render-manifest.json" in files:
             import runpy
             verify=runpy.run_path(str(PUBLIC/"scripts/motion_transfer.py"))["verify"]
-            verify("artifact",read(files["render-manifest.json"]),files)
+            mf=read(files["render-manifest.json"])
+            verify(mf["profile"],mf,files)
         verify_transfer(project_files,cfg)
         for name,path in files.items():
             before=identities[name]

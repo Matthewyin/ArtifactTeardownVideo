@@ -32,7 +32,7 @@ def validate(cfg,parts,time):
         need(len(p["axis"])==3 and math.isclose(math.hypot(*p["axis"]),1,abs_tol=1e-5) and p["limits"][0]<=0<=p["limits"][1],"轴或限位错误")
         ids.add(name)
         objects.add(p["object"])
-        for field in ("file","texture","silhouette"):
+        for field in ("file","texture","silhouette","wide_silhouette"):
             if p.get(field): files.add(p[field])
         for m in p.get("motifs",[]):
             need(m["face"] in (1,2,3,4) and len(m["uv"])==2 and min(m["uv"])>=0 and max(m["uv"])<=1,"纹饰位置无效")
@@ -95,17 +95,63 @@ def validate(cfg,parts,time):
         prev=c["end"]
     return sorted(files)
 
-def motion_module():
+def cameras(cfg):
+    aspect=cfg.get("aspect","9:16")
+    need(aspect in ("9:16","16:9","dual"),"画幅无效")
+    return ["9:16","16:9"] if aspect=="dual" else [aspect]
+
+
+def designs(cfg):
+    from .common import PUBLIC
+    presets=read(PUBLIC/"templates/design-tokens.json")
+    base=read(local("design-tokens.json"))
+    result={}
+    for aspect in cameras(cfg):
+        name="artifact" if aspect=="9:16" else "artifact-16x9"
+        preset=presets[name]
+        if not result:
+            need(base["profile"]==name and base["canvas"]==preset["canvas"],"工程与机位不符")
+            result[aspect]=base
+        else:
+            result[aspect]=dict(preset,profile=name,colors=base["colors"])
+    return result
+
+
+def motion_module(design=None):
     import sys
     from .common import PUBLIC
     if str(PUBLIC/"scripts") not in sys.path:
         sys.path.insert(0,str(PUBLIC/"scripts"))
     import motion_layer
-    return motion_layer
+    if not design or design["profile"]=="artifact":
+        return motion_layer
+    # 公共模块只识别旧竖屏。独立加载一份，避免改变进程里的竖屏校验和缓存。
+    import importlib.util
+    spec=importlib.util.spec_from_file_location("wide_motion",motion_layer.__file__)
+    layer=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(layer)
+    layer.read=lambda path: design if str(path)=="design-tokens.json" else motion_layer.read(path)
+    layer.validate_design=validate_wide
+    def package(path):
+        pack=motion_layer.package(path)
+        if read("design-tokens.json")["profile"]=="artifact":
+            need("wide" in pack,"双幅动效缺横机位投影，请重烘焙")
+            return dict(pack,**pack["wide"])
+        return pack
+    layer.package=package
+    return layer
+
+
+def validate_wide(design,profile):
+    from .common import PUBLIC
+    preset=read(PUBLIC/"templates/design-tokens.json")["artifact-16x9"]
+    need(profile=="artifact-16x9" and design["profile"]==profile and
+         all(design[k]==preset[k] for k in ("canvas","safe")),"横版画布或安全区不符")
 
 
 def build():
     cfg=config()
+    views=designs(cfg)
     parts=read(local("components.json"))
     time=read(local("timeline.json"))
     for shot in time["shots"]:
@@ -157,7 +203,7 @@ def build():
             if action["type"]=="baked":
                 inputs[action["source"]]=record(local(action["cache"]))
         used={m["image"] for part in parts["parts"] for m in part.get("motifs",[]) if m["id"] in s.get("motifs",[])}
-        used.update(part[field] for part in parts["parts"] for field in ("texture","silhouette") if part.get(field))
+        used.update(part[field] for part in parts["parts"] for field in ("texture","silhouette","wide_silhouette") if part.get(field))
         omitted={m["image"] for part in parts["parts"] for m in part.get("motifs",[]) if "motifs" in s and m["id"] not in s["motifs"]}-used
         relevant=[dict(part,motifs=[m for m in part.get("motifs",[]) if "motifs" not in s or m["id"] in s["motifs"]]) for part in parts["parts"]]
         geom=[inputs[k] for k in shared if k not in (PLAN,"rights","design","components.json") and k not in omitted]
@@ -175,24 +221,25 @@ def build():
         inputs[s["id"]]=record(path)
         chunks.append(dict(id=f"C{i:02}",start=s["start"],end=s["end"],depends=shared+[s["id"]],signature=sig,spec=str(path)))
         if "motion" in s:
-            layer=motion_module()
+            layer=motion_module(next(iter(views.values())))
             tools["motion_sha256"]=digest(layer.__file__)
             chunks[-1]["motion"]=motion
-            for file in layer.bind(s,"artifact"):
+            if len(views)>1:motion_module(views["16:9"]).bind(s,"artifact-16x9")
+            for file in layer.bind(s,next(iter(views.values()))["profile"]):
                 registered(local(file))
                 inputs[file]=record(local(file))
                 chunks[-1]["depends"].append(file)
             inputs["motion_rights"]=record(local("assets/manifest.json"))
             chunks[-1]["depends"].append("motion_rights")
-    return dict(inputs=inputs,chunks=chunks,total_frames=time["shots"][-1]["end"],tools=tools)
+    return dict(views=views,inputs=inputs,chunks=chunks,total_frames=time["shots"][-1]["end"],tools=tools)
 
 def frozen():
     import runpy
     from .common import PUBLIC
     mf=read(local(MF))
-    runpy.run_path(str(PUBLIC/"scripts/motion_transfer.py"))["verify"]("artifact",mf)
+    runpy.run_path(str(PUBLIC/"scripts/motion_transfer.py"))["verify"](mf["profile"],mf)
     current=build()
-    need(all(mf[k]==v for k,v in current.items()),"输入或程序已变更，核对后 plan --revise")
+    need(all(mf.get(k)==v for k,v in current.items()),"输入或程序已变更，核对后 plan --revise")
     check()
     return mf
 
@@ -203,7 +250,7 @@ def main(args):
     mf=read(local(MF))
     data=build()
     mf.setdefault("state","generated")
-    if mf["chunks"] and any(mf[k]!=v for k,v in data.items()):
+    if mf["chunks"] and any(mf.get(k)!=v for k,v in data.items()):
         need(args.revise,"已有冻结清单，请使用 --revise")
         save(f"render/history/{key(mf)}.json",mf)
         mf["state"]="generated"

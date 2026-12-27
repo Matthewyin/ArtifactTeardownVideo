@@ -269,6 +269,20 @@ def board(job, fps, total, folder, tone):
     return result
 
 
+def check_cover_16x9(layout, image=None, raw=None):
+    for key in ("subject", "titleBox"):
+        box = layout[key]
+        x, y, r, b = box
+        need(all(type(n) is int for n in box) and 0 <= x < r <= 1920 and 0 <= y < b <= 1080,
+             "封面包络越界")
+        need(r <= 1740 or b <= 980, f"{key} 进入 YouTube 右下时长角标区")
+    if image is not None:
+        need(image.size == raw.size == (1920, 1080), "请提供 1920×1080 封面与同版无字原底")
+        zone = (1740, 980, 1920, 1080)
+        need(image.convert("RGB").crop(zone).tobytes() == raw.convert("RGB").crop(zone).tobytes(),
+             "右下角标区出现额外叠字或图层")
+
+
 def covers(job, design, folder):
     c = job["cover"]
     series = json.loads(local(c["series"]).read_text())
@@ -284,6 +298,8 @@ def covers(job, design, folder):
     metrics = {}
     for fmt,w,h in [("3x4",1200,1600),("4x3",1600,1200),("16x9",1920,1080)]:
         layout = c["layouts"][fmt]
+        if fmt == "16x9":
+            check_cover_16x9(layout)
         source = local(layout["raw"])
         x,y,r,b = layout["titleBox"]
         a,t,u,v = layout["subject"]
@@ -316,6 +332,9 @@ def covers(job, design, folder):
             svg.append(f'<text x="{pos[0]}" y="{pos[1]+face.getmetrics()[0]}" font-size="{n}" font-family="YouSheBiaoTiHei" fill="{escape(fg)}" stroke="{escape(bg)}" stroke-width="6" paint-order="stroke">{escape(s)}</text>')
             top += round(1.16*n)
         (folder/(fmt+".svg")).write_text("\n".join(svg+["</svg>"]))
+        if fmt == "16x9":
+            with Image.open(source) as raw:
+                check_cover_16x9(layout, im, raw)
         im.save(folder/(fmt+".png"))
         for width in (240,300):
             im.resize((width,round(width*h/w)),Image.Resampling.LANCZOS).save(folder/f"{fmt}-{width}.png")
